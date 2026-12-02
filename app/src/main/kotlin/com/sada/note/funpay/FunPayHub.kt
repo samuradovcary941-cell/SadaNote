@@ -52,6 +52,10 @@ class FunPayHub(context: Context) {
     var autoRaise by mutableStateOf(prefs.getBoolean("autoRaise", true))
         private set
 
+    /** Keeps the FunPay profiles shown as online while the background work runs. */
+    var keepOnline by mutableStateOf(prefs.getBoolean("online", true))
+        private set
+
     /** Section where new lots go. 346 = PUBG Mobile → Аккаунты. */
     var nodeId by mutableStateOf(prefs.getLong("node", DEFAULT_NODE))
         private set
@@ -216,6 +220,12 @@ class FunPayHub(context: Context) {
             FunPayService.stop(ctx)
             FunPayService.start(ctx, on)
         }
+    }
+
+    /** The service reads this switch on every round, no restart needed. */
+    fun changeOnline(on: Boolean) {
+        keepOnline = on
+        prefs.edit().putBoolean("online", on).apply()
     }
 
     fun changeNode(id: Long, name: String) {

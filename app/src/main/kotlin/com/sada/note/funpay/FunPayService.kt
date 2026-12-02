@@ -67,6 +67,7 @@ class FunPayService : Service() {
         var nextRaiseAt = 0L
         var raiseLine = ""
         var chatsError = ""
+        var onlineLine = ""
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -121,10 +122,12 @@ class FunPayService : Service() {
             dead.retainAll(ids)
             for (p in profiles) if (p.id !in dead) workers.getOrPut(p.id) { Worker(p) }
 
+            // "Always online" is read every round, so the switch works without restarting the service.
+            val online = getSharedPreferences("funpay", Context.MODE_PRIVATE).getBoolean("online", true)
             var netFail = false
             for (w in workers.values.toList()) {
                 try {
-                    poll(w, autoRaise)
+                    poll(w, autoRaise, online)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: UnauthorizedException) {
@@ -148,7 +151,7 @@ class FunPayService : Service() {
     }
 
     /** One round for one account. Chats and raising fail independently of each other. */
-    private suspend fun poll(w: Worker, autoRaise: Boolean) {
+    private suspend fun poll(w: Worker, autoRaise: Boolean, online: Boolean) {
         val client = w.client
         if (client.userId == 0L) client.connect()
 
@@ -168,6 +171,22 @@ class FunPayService : Service() {
             throw e
         } catch (e: Exception) {
             w.chatsError = "чаты: " + e.fpText()
+        }
+
+        // keep the profile online on FunPay
+        if (online) {
+            try {
+                client.keepOnline()
+                w.onlineLine = "онлайн"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: UnauthorizedException) {
+                throw e
+            } catch (e: Exception) {
+                w.onlineLine = "онлайн: " + e.fpText()
+            }
+        } else {
+            w.onlineLine = ""
         }
 
         // auto-raise
@@ -197,7 +216,7 @@ class FunPayService : Service() {
 
     private fun lineOf(w: Worker): String {
         val name = w.client.username.ifBlank { w.profile.name }.ifBlank { "FunPay" }
-        val bits = listOf(w.raiseLine, w.chatsError).filter { it.isNotEmpty() }
+        val bits = listOf(w.onlineLine, w.raiseLine, w.chatsError).filter { it.isNotEmpty() }
         return if (bits.isEmpty()) "$name: работает" else "$name: " + bits.joinToString(" · ")
     }
 

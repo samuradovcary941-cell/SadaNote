@@ -1,5 +1,6 @@
 package com.sada.note.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -385,7 +387,10 @@ private fun LinkedAccount(chatId: String, onOpenAccount: (String) -> Unit, modif
     }
 }
 
-/** The product the buyer is writing about: the lot he is looking at, his latest orders and a one-tap link to your account. */
+/**
+ * The product the buyer is writing about. Closed it is one line with the product name; a tap opens the lot,
+ * the orders and the link to your account.
+ */
 @Composable
 private fun ProductCard(chatId: String, cx: ChatContext?, error: String, modifier: Modifier) {
     val store = LocalStore.current
@@ -393,21 +398,45 @@ private fun ProductCard(chatId: String, cx: ChatContext?, error: String, modifie
     val c = Cinema.colors
     val t = Cinema.type
     val context = LocalContext.current
+    var open by remember(chatId) { mutableStateOf(false) }
     val suggestion = remember(cx, store.accounts, store.dict) { cx?.let { suggestAccount(it, store) } }
+    val first = cx?.orders?.firstOrNull { it.title.isNotBlank() }?.title ?: cx?.viewing?.title
+    val summary = when {
+        cx == null -> error.ifEmpty { "…" }
+        first != null -> first
+        else -> s.chNoProduct
+    }
     Column(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(c.surface)
+            .animateContentSize()
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(s.chProduct, style = t.label, color = c.textSecondary)
-        if (cx == null) {
-            Text(error.ifEmpty { "…" }, style = t.caption, color = if (error.isEmpty()) c.textSecondary else c.danger)
-        } else if (cx.viewing == null && cx.orders.isEmpty()) {
-            Text(s.chNoProduct, style = t.caption, color = c.textSecondary)
-        } else {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .bouncyClickable(pressedScale = 0.99f) { open = !open },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "📦 " + summary,
+                style = t.caption,
+                color = if (cx == null && error.isNotEmpty()) c.danger else c.text,
+                maxLines = if (open) 3 else 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                CinemaIcons.Chevron, null, tint = c.textSecondary,
+                modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = if (open) 270f else 90f },
+            )
+        }
+        if (open && cx != null) {
+            Text(s.chProduct, style = t.label, color = c.textSecondary)
             cx.viewing?.let { v -> ProductLine("👁 " + s.chViewing, v.title, v.url) { openUrl(context, it) } }
             cx.orders.forEach { o ->
                 ProductLine("🧾 " + s.chOrderN + " #" + o.id, o.title.ifBlank { "—" }, o.url) { openUrl(context, it) }

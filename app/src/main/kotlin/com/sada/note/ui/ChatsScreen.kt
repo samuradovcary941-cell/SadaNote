@@ -25,7 +25,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -100,15 +104,31 @@ fun ChatsScreen(contentPadding: PaddingValues, onOpenChat: (String, String) -> U
         // Several FunPay accounts: one tap switches the whole list.
         if (fp.connected && fp.accounts.size > 1) {
             item(key = "accounts") {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    fp.accounts.forEach { acc ->
-                        FilterChip(acc.name, fp.activeId == acc.id, { fp.switchTo(acc.id) })
+                if (fp.accounts.size <= 3) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        fp.accounts.forEach { acc ->
+                            FilterChip(acc.name, fp.activeId == acc.id, { fp.switchTo(acc.id) })
+                        }
+                    }
+                } else {
+                    // Many accounts: the current one, a tap opens the whole list.
+                    var open by remember { mutableStateOf(false) }
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        FilterChip(fp.username + if (open) " ▴" else " ▾", true, { open = !open })
+                        if (open) {
+                            fp.accounts.filter { it.id != fp.activeId }.forEach { acc ->
+                                FilterChip(acc.name, false, { fp.switchTo(acc.id); open = false })
+                            }
+                        }
                     }
                 }
             }

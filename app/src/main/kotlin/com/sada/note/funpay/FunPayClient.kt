@@ -245,6 +245,27 @@ class FunPayClient(
         }
     }
 
+    // ---------- Онлайн ----------
+    /**
+     * The light request the FunPay site sends every few seconds while a tab is open (the runner with the
+     * order counters). FunPay shows the profile as online while such requests keep coming.
+     */
+    suspend fun keepOnline() = withContext(Dispatchers.IO) {
+        lock.withLock {
+            prepare()
+            val objects = JSONArray().put(
+                JSONObject().put("type", "orders_counters").put("id", userId)
+                    .put("tag", "00000000").put("data", false),
+            )
+            val form = FormBody.Builder()
+                .add("objects", objects.toString()).add("request", "false")
+                .add("csrf_token", csrf ?: "").build()
+            val (code, body) = exec(xhr("$BASE/runner/", "$BASE/", form))
+            if (code == 401 || code == 403) throw FunPayException("HTTP $code ${body.take(120)}")
+            if (code != 200) throw FunPayException("HTTP $code")
+        }
+    }
+
     // ---------- Какой товар обсуждает покупатель ----------
     private val orderTitles = ConcurrentHashMap<String, String>()
 

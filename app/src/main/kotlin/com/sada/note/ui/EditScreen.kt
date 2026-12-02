@@ -766,16 +766,36 @@ private fun DescriptionTab(
         // fix is kept in the dictionary for the next account.
         val phrases = (account.sp + account.lp).distinct()
         if ((st.enOn || st.trError) && phrases.isNotEmpty()) {
+            // Closed by default so a long description does not make the screen endless; opens by itself
+            // when a translation failed and has to be filled in by hand.
+            var trOpen by remember(st.trError) { mutableStateOf(st.trError) }
             Spacer(Modifier.height(16.dp))
-            Label(s.trEdit)
-            phrases.forEach { ru ->
-                TranslationRow(
-                    ru = ru,
-                    en = store.dict[ru].orEmpty(),
-                    onChange = { store.setTranslation(ru, it) },
-                    onRedo = { scope.launch { Translate.one(ru)?.let { store.setTranslation(ru, it) } } },
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .bouncyClickable(pressedScale = 0.98f) { trOpen = !trOpen }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(s.trEdit + " (" + phrases.size + ")", style = Cinema.type.label, color = Cinema.colors.textSecondary, modifier = Modifier.weight(1f))
+                Icon(
+                    CinemaIcons.Chevron, null, tint = Cinema.colors.textSecondary,
+                    modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = if (trOpen) 270f else 90f },
                 )
-                Spacer(Modifier.height(10.dp))
+            }
+            AnimatedVisibility(trOpen) {
+                Column {
+                    Spacer(Modifier.height(6.dp))
+                    phrases.forEach { ru ->
+                        TranslationRow(
+                            ru = ru,
+                            en = store.dict[ru].orEmpty(),
+                            onChange = { store.setTranslation(ru, it) },
+                            onRedo = { scope.launch { Translate.one(ru)?.let { store.setTranslation(ru, it) } } },
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
+                }
             }
         }
     }

@@ -84,8 +84,27 @@ fun AccountsScreen(
     val s = LocalSadaStrings.current
     val c = Cinema.colors
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var phoneF by rememberSaveable { mutableStateOf(0) }  // 0 any, 1 with a bound number, 2 without
+    var sort by rememberSaveable { mutableStateOf(0) }    // 0 as stored, 1 newest, 2 oldest, 3 price down, 4 price up
     val all = store.accounts
-    val rows = if (filter == null) all else all.filter { it.status.key == filter }
+    val q = query.trim().lowercase()
+    val rows = all
+        .filter { filter == null || it.status.key == filter }
+        .filter { phoneF == 0 || (phoneF == 1) == it.phone }
+        .filter {
+            q.isEmpty() || listOf(it.name(s.acc), it.mailLogin, it.uid, it.phoneNum, it.num.toString(), it.sp.joinToString(" "))
+                .joinToString(" ").lowercase().contains(q)
+        }
+        .let { list ->
+            when (sort) {
+                1 -> list.sortedWith(compareByDescending<Account> { it.dBuy }.thenByDescending { it.num })
+                2 -> list.sortedWith(compareBy<Account> { it.dBuy.ifEmpty { "9999" } }.thenBy { it.num })
+                3 -> list.sortedByDescending { it.price }
+                4 -> list.sortedBy { it.price }
+                else -> list
+            }
+        }
     val readyCount = all.count { it.isReady(store.waitDays) }
 
     // Below the status bar, so the sticky filters stop right under it.
@@ -133,6 +152,35 @@ fun AccountsScreen(
                             dot = key?.let { statusColor(Status.of(it)) },
                         )
                     }
+                }
+            }
+        }
+        if (all.isNotEmpty()) {
+            // Search and the extra filters: bound number and sorting by date or price.
+            item(key = "search") {
+                SadaField(
+                    query,
+                    { query = it },
+                    Modifier.padding(horizontal = 16.dp),
+                    placeholder = s.fSearch,
+                    trailing = if (query.isNotEmpty()) {
+                        { IconCircle(CinemaIcons.Close, null, { query = "" }, size = 40.dp, tint = c.textSecondary) }
+                    } else {
+                        null
+                    },
+                )
+            }
+            item(key = "filters2") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item { FilterChip(s.fPhoneYes, phoneF == 1, { phoneF = if (phoneF == 1) 0 else 1 }) }
+                    item { FilterChip(s.fPhoneNo, phoneF == 2, { phoneF = if (phoneF == 2) 0 else 2 }) }
+                    item { FilterChip(s.fSortNew, sort == 1, { sort = if (sort == 1) 0 else 1 }) }
+                    item { FilterChip(s.fSortOld, sort == 2, { sort = if (sort == 2) 0 else 2 }) }
+                    item { FilterChip(s.fPriceDown, sort == 3, { sort = if (sort == 3) 0 else 3 }) }
+                    item { FilterChip(s.fPriceUp, sort == 4, { sort = if (sort == 4) 0 else 4 }) }
                 }
             }
         }

@@ -11,6 +11,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -169,10 +171,15 @@ private fun AccountsCard(onOpenSite: () -> Unit, modifier: Modifier) {
                 Modifier
                     .padding(vertical = 4.dp)
                     .fillMaxWidth()
-                    .bouncyClickable(pressedScale = 0.98f) { fp.switchTo(acc.id) }
                     .clip(RoundedCornerShape(14.dp))
                     .background(if (on) c.accent.copy(alpha = 0.14f) else c.surfaceHigh)
-                    .padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                    .pointerInput(acc.id) {
+                        detectTapGestures(
+                            onTap = { fp.switchTo(acc.id) },
+                            onLongPress = { askRemove = acc },   // removing needs a deliberate long press
+                        )
+                    }
+                    .padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -191,11 +198,12 @@ private fun AccountsCard(onOpenSite: () -> Unit, modifier: Modifier) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(if (on) c.sold else c.textTertiary))
                         Spacer(Modifier.width(6.dp))
                         Text(if (on) s.fpCurrent else s.fpConnected, style = t.caption, color = c.textSecondary)
+                        if (on) NextRaiseInline()
                     }
                 }
-                IconCircle(CinemaIcons.Trash, s.fpLogout, { askRemove = acc }, size = 40.dp, tint = c.danger)
             }
         }
+        if (fp.accounts.isNotEmpty()) Text(s.fpHoldDel, style = t.caption, color = c.textTertiary, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SoftButton(s.fpOpenSite, null, onOpenSite, Modifier.weight(1f))
@@ -256,6 +264,7 @@ private fun BackgroundCard(modifier: Modifier) {
             }
         }
         SwitchRow(CinemaIcons.Upload, s.fpAutoRaise, s.fpAutoRaiseHint, checked = fp.autoRaise) { fp.changeAutoRaise(!fp.autoRaise) }
+        SwitchRow(CinemaIcons.Eye, s.fpOnline, s.fpOnlineHint, checked = fp.keepOnline) { fp.changeOnline(!fp.keepOnline) }
         val line = if (fp.serviceOn && running) status else if (!fp.serviceOn) s.fpStatusOff else status
         if (line.isNotEmpty()) {
             Row(
@@ -443,4 +452,23 @@ private fun TelegramCard(modifier: Modifier) {
 fun openUrl(context: android.content.Context, url: String, onBefore: () -> Unit = {}) {
     onBefore()
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/** " · ⏱ 12:34": time to the nearest next raise of the active account, shown beside its name. */
+@Composable
+private fun NextRaiseInline() {
+    val fp = LocalFunPay.current
+    val c = Cinema.colors
+    val t = Cinema.type
+    if (fp.raiseUntil.isEmpty()) return
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(1000)
+            now = System.currentTimeMillis()
+        }
+    }
+    val left = ((fp.raiseUntil.values.min() - now) / 1000).coerceAtLeast(0)
+    val text = if (left >= 3600) "%d:%02d:%02d".format(left / 3600, left % 3600 / 60, left % 60) else "%d:%02d".format(left / 60, left % 60)
+    Text(" · ⏱ $text", style = t.caption, color = c.accent)
 }

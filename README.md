@@ -34,6 +34,7 @@ Same functions as the web app (`index.html`), field-for-field compatible:
 - A phone number bound to the in-game account always adds the sentence about rebinding it to the long description (RU and EN).
 - "Network error, retry" is gone: only real connection problems say so, everything else shows what FunPay actually answered; chats and raising no longer break each other.
 - Several FunPay accounts (one golden_key each): switch in the FunPay and Chats tabs, the background service raises lots and watches chats of all of them.
+- "Always online": the background service keeps every added FunPay profile shown as online.
 - The PIN / fingerprint is asked only after a fresh start (app swiped away, phone restarted), not when the app goes to the background.
 
 ## Build
