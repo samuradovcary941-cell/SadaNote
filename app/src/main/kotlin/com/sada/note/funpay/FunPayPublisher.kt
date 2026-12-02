@@ -174,7 +174,7 @@ class FunPayPublisher(private val client: FunPayClient) {
 
     // ---------- Разбор формы ----------
 
-    private fun parseForm(form: Element): LinkedHashMap<String, FormField> {
+    internal fun parseForm(form: Element): LinkedHashMap<String, FormField> {
         val out = LinkedHashMap<String, FormField>()
         val labels = form.select("label")
         for (el in form.select("input[name], textarea[name], select[name]")) {
@@ -216,7 +216,7 @@ class FunPayPublisher(private val client: FunPayClient) {
     }
 
     /** The seller's currency: the sign FunPay shows next to the price input. */
-    private fun currencyOf(form: Element): String? {
+    internal fun currencyOf(form: Element): String? {
         val price = form.selectFirst("[name=price]") ?: return null
         val group = price.parents().firstOrNull { it.hasClass("input-group") || it.hasClass("form-group") }
         val text = group?.select(".input-group-addon, .input-group-text, label")?.joinToString(" ") { it.text() }.orEmpty()

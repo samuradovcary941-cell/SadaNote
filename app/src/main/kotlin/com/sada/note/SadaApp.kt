@@ -88,12 +88,12 @@ import com.sada.note.ui.LockScreen
 import com.sada.note.ui.SadaSettingsScreen
 import com.sada.note.ui.SettingsTab
 import com.sada.note.ui.FunPayScreen
+import com.sada.note.ui.LotCopyScreen
 import com.sada.note.ui.ChatsScreen
 import com.sada.note.ui.ChatScreen
 import com.sada.note.ui.BackupPage
 import com.sada.note.funpay.FunPayHub
 import com.sada.note.funpay.LocalFunPay
-import com.sada.note.ui.ReportScreen
 import com.sada.note.ui.DictionaryScreen
 import com.sada.note.ui.Toaster
 import com.sada.note.ui.LocalToaster
@@ -347,7 +347,7 @@ private fun MainTabs(
         GlassTab(CinemaIcons.Gamepad, s.tabAccounts),
         GlassTab(CinemaIcons.Chat, s.fpChats, badge = funPay.unread > 0),
         GlassTab(CinemaIcons.Store, s.tabFunpay),
-        GlassTab(CinemaIcons.Chart, s.tabReport),
+        GlassTab(CinemaIcons.Copy, s.cpTab),
         GlassTab(CinemaIcons.Settings, s.tabSettings, badge = store.backupOverdue),
     )
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -386,7 +386,7 @@ private fun MainTabs(
                             onConnect = { onTab(2) },
                         )
                         2 -> FunPayScreen(padding, onOpenSite = onFunPay)
-                        3 -> ReportScreen(listPadding)
+                        3 -> LotCopyScreen(listPadding)
                         else -> SettingsTab(
                             padding,
                             onOpenSettings = { onPush(Route.Settings) },

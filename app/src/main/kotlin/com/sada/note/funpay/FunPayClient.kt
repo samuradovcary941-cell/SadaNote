@@ -113,6 +113,14 @@ class FunPayClient(
     internal fun exec(req: Request): Pair<Int, String> =
         http.newCall(req).execute().use { it.code to (it.body?.string() ?: "") }
 
+    /** Downloads a file (a lot picture): HTTP code, content type and the bytes. */
+    internal fun fetchBytes(url: String): Triple<Int, String, ByteArray> {
+        prepare()
+        return http.newCall(base(url).get().build()).execute().use {
+            Triple(it.code, it.header("Content-Type")?.substringBefore(';')?.trim().orEmpty().ifBlank { "image/jpeg" }, it.body?.bytes() ?: ByteArray(0))
+        }
+    }
+
     internal fun getPage(url: String): Pair<Int, String> {
         prepare()
         val r = exec(base(url).get().build())

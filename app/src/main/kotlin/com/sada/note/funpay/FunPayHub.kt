@@ -41,6 +41,27 @@ class FunPayHub(context: Context) {
     )
         private set
 
+    /**
+     * The main account (the source lots are copied from); every other account is a twink.
+     * Exactly one account is main; the first one added is main until the user picks another.
+     */
+    var mainId by mutableStateOf(loadMain())
+        private set
+
+    val main: FpAccount? get() = accounts.firstOrNull { it.id == mainId }
+
+    /** Accounts that are not the main one. */
+    val twinks: List<FpAccount> get() = accounts.filter { it.id != mainId }
+
+    fun isMain(id: String): Boolean = id == mainId
+
+    /** Makes [id] the main account; the previous main one becomes a twink. */
+    fun setMain(id: String) {
+        if (accounts.none { it.id == id }) return
+        mainId = id
+        prefs.edit().putString("main", id).apply()
+    }
+
     /** True when at least one golden_key is saved. */
     val connected: Boolean get() = accounts.isNotEmpty()
 
@@ -70,6 +91,10 @@ class FunPayHub(context: Context) {
     /** Category → epoch millis when it can be raised again, for the active account. */
     var raiseUntil by mutableStateOf(loadUntil(activeId))
         private set
+
+    private fun loadMain(): String =
+        prefs.getString("main", "").orEmpty().takeIf { id -> accounts.any { it.id == id } }
+            ?: accounts.firstOrNull()?.id.orEmpty()
 
     private fun loadAccounts(): List<FpAccount> = runCatching {
         val old = prefs.getString("username", "").orEmpty()
@@ -138,6 +163,7 @@ class FunPayHub(context: Context) {
         }
         clients[id] = c
         accounts = accounts.filter { it.id != id } + FpAccount(id, shown)
+        if (mainId.isEmpty() || accounts.none { it.id == mainId }) setMain(id)
         switchTo(id)
         return name
     }
@@ -159,6 +185,10 @@ class FunPayHub(context: Context) {
         prefs.edit().remove("until_$id").apply()
         val rest = accounts.filter { it.id != id }
         accounts = rest
+        if (mainId == id) {
+            mainId = rest.firstOrNull()?.id.orEmpty()
+            prefs.edit().putString("main", mainId).apply()
+        }
         if (activeId == id) {
             activeId = rest.firstOrNull()?.id.orEmpty()
             prefs.edit().putString("active", activeId).apply()
@@ -185,8 +215,10 @@ class FunPayHub(context: Context) {
     }
 
     /** The active account's client; connects first when needed. A dead key removes the account. */
-    suspend fun ready(): FunPayClient {
-        val id = activeId
+    suspend fun ready(): FunPayClient = ready(activeId)
+
+    /** The client of any added account (used to copy lots between the main account and twinks). */
+    suspend fun ready(id: String): FunPayClient {
         if (id.isEmpty()) throw FunPayException("Сначала введите golden_key")
         val c = clients[id] ?: run {
             val k = withContext(Dispatchers.IO) { SecureStore.profiles(ctx).firstOrNull { it.id == id }?.key }

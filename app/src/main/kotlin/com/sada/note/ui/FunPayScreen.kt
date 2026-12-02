@@ -201,9 +201,15 @@ private fun AccountsCard(onOpenSite: () -> Unit, modifier: Modifier) {
                         if (on) NextRaiseInline()
                     }
                 }
+                if (fp.accounts.size > 1) {
+                    Spacer(Modifier.width(8.dp))
+                    // Tapping the status makes this account the main one; all others are twinks.
+                    RoleBadge(fp.isMain(acc.id), Modifier.bouncyClickable(pressedScale = 0.92f) { fp.setMain(acc.id) })
+                }
             }
         }
         if (fp.accounts.isNotEmpty()) Text(s.fpHoldDel, style = t.caption, color = c.textTertiary, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
+        if (fp.accounts.size > 1) Text(s.cpRoleHint, style = t.caption, color = c.textTertiary, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SoftButton(s.fpOpenSite, null, onOpenSite, Modifier.weight(1f))

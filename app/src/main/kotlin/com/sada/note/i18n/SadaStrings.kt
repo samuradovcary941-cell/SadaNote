@@ -255,6 +255,32 @@ class SadaStrings(private val m: Map<String, Any>) {
     val fpAccList: String get() = m.getValue("fpAccList") as String
     val fpAddAcc: String get() = m.getValue("fpAddAcc") as String
     val fpCurrent: String get() = m.getValue("fpCurrent") as String
+    val cpTab: String get() = m.getValue("cpTab") as String
+    val cpTitle: String get() = m.getValue("cpTitle") as String
+    val cpHint: String get() = m.getValue("cpHint") as String
+    val cpMain: String get() = m.getValue("cpMain") as String
+    val cpTwink: String get() = m.getValue("cpTwink") as String
+    val cpRoleHint: String get() = m.getValue("cpRoleHint") as String
+    val cpOpen: String get() = m.getValue("cpOpen") as String
+    val cpNeedTwo: String get() = m.getValue("cpNeedTwo") as String
+    val cpFrom: String get() = m.getValue("cpFrom") as String
+    val cpTo: String get() = m.getValue("cpTo") as String
+    val cpLoad: String get() = m.getValue("cpLoad") as String
+    val cpLoading: String get() = m.getValue("cpLoading") as String
+    val cpNoLots: String get() = m.getValue("cpNoLots") as String
+    val cpAll: String get() = m.getValue("cpAll") as String
+    val cpNone: String get() = m.getValue("cpNone") as String
+    val cpGoodsShow: String get() = m.getValue("cpGoodsShow") as String
+    val cpGoodsNone: String get() = m.getValue("cpGoodsNone") as String
+    val cpGoodsCount: String get() = m.getValue("cpGoodsCount") as String
+    val cpCopy: String get() = m.getValue("cpCopy") as String
+    val cpCopyQ: String get() = m.getValue("cpCopyQ") as String
+    val cpCopyHint: String get() = m.getValue("cpCopyHint") as String
+    val cpPickTwink: String get() = m.getValue("cpPickTwink") as String
+    val cpPickLot: String get() = m.getValue("cpPickLot") as String
+    val cpCopying: String get() = m.getValue("cpCopying") as String
+    val cpFinished: String get() = m.getValue("cpFinished") as String
+    val cpSelectedN: String get() = m.getValue("cpSelectedN") as String
     val chProduct: String get() = m.getValue("chProduct") as String
     val chViewing: String get() = m.getValue("chViewing") as String
     val chOrderN: String get() = m.getValue("chOrderN") as String
@@ -551,6 +577,32 @@ private val Russian = SadaStrings(
         "fpAccList" to "Аккаунты FunPay",
         "fpAddAcc" to "Добавить аккаунт",
         "fpCurrent" to "Выбран сейчас",
+        "cpTab" to "Копия",
+        "cpTitle" to "Копирование лотов",
+        "cpHint" to "Лоты основного аккаунта можно выставить на твинки",
+        "cpMain" to "Основной",
+        "cpTwink" to "Твинк",
+        "cpRoleHint" to "Нажмите на статус, чтобы сделать аккаунт основным",
+        "cpOpen" to "Открыть",
+        "cpNeedTwo" to "Добавьте ещё один аккаунт FunPay — он станет твинком",
+        "cpFrom" to "Откуда (основной)",
+        "cpTo" to "Куда (твинки)",
+        "cpLoad" to "Загрузить лоты основного",
+        "cpLoading" to "Загрузка…",
+        "cpNoLots" to "На основном аккаунте лотов не найдено",
+        "cpAll" to "Выбрать все",
+        "cpNone" to "Снять выбор",
+        "cpGoodsShow" to "Выбрать товары",
+        "cpGoodsNone" to "У лота нет автовыдачи — копируется целиком",
+        "cpGoodsCount" to "Товаров: {n} из {m}",
+        "cpCopy" to "Скопировать",
+        "cpCopyQ" to "Скопировать лотов: {n} на аккаунтов: {m}?",
+        "cpCopyHint" to "Цена и тексты копируются как в основном лоте. Если такой лот уже есть на твинке, он пропускается.",
+        "cpPickTwink" to "Выберите хотя бы один твинк",
+        "cpPickLot" to "Выберите хотя бы один лот",
+        "cpCopying" to "Копирование…",
+        "cpFinished" to "Готово",
+        "cpSelectedN" to "Выбрано: {n}",
         "chProduct" to "О каком товаре пишет",
         "chViewing" to "Сейчас смотрит",
         "chOrderN" to "Заказ",
@@ -819,6 +871,32 @@ private val Turkmen = SadaStrings(
         "fpAccList" to "FunPay hasaplary",
         "fpAddAcc" to "Hasap goş",
         "fpCurrent" to "Häzir saýlanan",
+        "cpTab" to "Göçür",
+        "cpTitle" to "Lotlary göçürmek",
+        "cpHint" to "Esasy hasabyň lotlaryny twinklere goýup bolýar",
+        "cpMain" to "Esasy",
+        "cpTwink" to "Twink",
+        "cpRoleHint" to "Esasy etmek üçin ýagdaýa basyň",
+        "cpOpen" to "Aç",
+        "cpNeedTwo" to "Başga bir FunPay hasaby goşuň — ol twink bolar",
+        "cpFrom" to "Nireden (esasy)",
+        "cpTo" to "Nirä (twinkler)",
+        "cpLoad" to "Esasy hasabyň lotlaryny ýükle",
+        "cpLoading" to "Ýüklenýär…",
+        "cpNoLots" to "Esasy hasapda lot tapylmady",
+        "cpAll" to "Hemmesini saýla",
+        "cpNone" to "Saýlawy aýyr",
+        "cpGoodsShow" to "Harytlary saýla",
+        "cpGoodsNone" to "Lotda awto-berme ýok — doly göçürilýär",
+        "cpGoodsCount" to "Harytlar: {n} / {m}",
+        "cpCopy" to "Göçür",
+        "cpCopyQ" to "{n} lot {m} hasaba göçürilsinmi?",
+        "cpCopyHint" to "Baha we tekstler esasy lotdaky ýaly göçürilýär. Twinkde şeýle lot bar bolsa, ötülýär.",
+        "cpPickTwink" to "Iň bolmanda bir twink saýlaň",
+        "cpPickLot" to "Iň bolmanda bir lot saýlaň",
+        "cpCopying" to "Göçürilýär…",
+        "cpFinished" to "Taýýar",
+        "cpSelectedN" to "Saýlandy: {n}",
         "chProduct" to "Haýsy haryt barada ýazýar",
         "chViewing" to "Häzir görýär",
         "chOrderN" to "Sargyt",
@@ -1087,6 +1165,32 @@ private val Turkish = SadaStrings(
         "fpAccList" to "FunPay hesapları",
         "fpAddAcc" to "Hesap ekle",
         "fpCurrent" to "Şu an seçili",
+        "cpTab" to "Kopya",
+        "cpTitle" to "Lot kopyalama",
+        "cpHint" to "Ana hesabın lotlarını yan hesaplara koyabilirsiniz",
+        "cpMain" to "Ana",
+        "cpTwink" to "Twink",
+        "cpRoleHint" to "Ana hesap yapmak için duruma dokunun",
+        "cpOpen" to "Aç",
+        "cpNeedTwo" to "Bir FunPay hesabı daha ekleyin — o twink olur",
+        "cpFrom" to "Nereden (ana)",
+        "cpTo" to "Nereye (twinkler)",
+        "cpLoad" to "Ana hesabın lotlarını yükle",
+        "cpLoading" to "Yükleniyor…",
+        "cpNoLots" to "Ana hesapta lot bulunamadı",
+        "cpAll" to "Tümünü seç",
+        "cpNone" to "Seçimi kaldır",
+        "cpGoodsShow" to "Ürünleri seç",
+        "cpGoodsNone" to "Lotta otomatik teslimat yok — olduğu gibi kopyalanır",
+        "cpGoodsCount" to "Ürün: {n} / {m}",
+        "cpCopy" to "Kopyala",
+        "cpCopyQ" to "{n} lot {m} hesaba kopyalansın mı?",
+        "cpCopyHint" to "Fiyat ve metinler ana lottaki gibi kopyalanır. Twinkte aynı lot varsa atlanır.",
+        "cpPickTwink" to "En az bir twink seçin",
+        "cpPickLot" to "En az bir lot seçin",
+        "cpCopying" to "Kopyalanıyor…",
+        "cpFinished" to "Tamamlandı",
+        "cpSelectedN" to "Seçildi: {n}",
         "chProduct" to "Hangi ürün hakkında yazıyor",
         "chViewing" to "Şu an bakıyor",
         "chOrderN" to "Sipariş",
@@ -1355,6 +1459,32 @@ private val English = SadaStrings(
         "fpAccList" to "FunPay accounts",
         "fpAddAcc" to "Add account",
         "fpCurrent" to "Selected now",
+        "cpTab" to "Copy",
+        "cpTitle" to "Copy lots",
+        "cpHint" to "Put lots of the main account on your twinks",
+        "cpMain" to "Main",
+        "cpTwink" to "Twink",
+        "cpRoleHint" to "Tap a status to make that account the main one",
+        "cpOpen" to "Open",
+        "cpNeedTwo" to "Add one more FunPay account — it will be a twink",
+        "cpFrom" to "From (main)",
+        "cpTo" to "To (twinks)",
+        "cpLoad" to "Load the main account's lots",
+        "cpLoading" to "Loading…",
+        "cpNoLots" to "No lots found on the main account",
+        "cpAll" to "Select all",
+        "cpNone" to "Clear",
+        "cpGoodsShow" to "Choose items",
+        "cpGoodsNone" to "No auto delivery on this lot — it is copied as it is",
+        "cpGoodsCount" to "Items: {n} of {m}",
+        "cpCopy" to "Copy",
+        "cpCopyQ" to "Copy {n} lot(s) to {m} account(s)?",
+        "cpCopyHint" to "Price and texts are copied as in the main lot. A lot the twink already has is skipped.",
+        "cpPickTwink" to "Pick at least one twink",
+        "cpPickLot" to "Pick at least one lot",
+        "cpCopying" to "Copying…",
+        "cpFinished" to "Done",
+        "cpSelectedN" to "Selected: {n}",
         "chProduct" to "Which product they mean",
         "chViewing" to "Viewing now",
         "chOrderN" to "Order",

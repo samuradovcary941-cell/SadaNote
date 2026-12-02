@@ -37,6 +37,13 @@ Same functions as the web app (`index.html`), field-for-field compatible:
 - "Always online": the background service keeps every added FunPay profile shown as online.
 - The PIN / fingerprint is asked only after a fresh start (app swiped away, phone restarted), not when the app goes to the background.
 
+## Copying lots to twinks
+
+- Every FunPay account has a status: **Main** (the one lots are copied from) or **Twink**. Tap the status badge in the FunPay tab to make another account the main one (the first account added is main).
+- The "Copy" tab (it replaced the old Report tab): pick the twinks, load the main account's lots, tick the lots to copy and, for lots with auto delivery, tick the items (one line of the "secrets" field = one item) that go to the twinks.
+- Texts, price, lot parameters and pictures are taken from the main lot's edit form and published on each twink through the same checked publisher. A lot the twink already has (same section and title) is skipped; a twink whose currency differs from the main account's is skipped, so a price is never silently converted.
+- Not tried on a live FunPay yet: reading your own lots (`/lots/<node>/trade`, `/lots/offerEdit?offer=<id>`) and downloading pictures are written after FunPayCardinal. The result list says what was copied or skipped and why.
+
 ## Build
 
 `./gradlew :app:assembleRelease` → `app/build/outputs/apk/release/`.
