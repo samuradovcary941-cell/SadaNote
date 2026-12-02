@@ -1,0 +1,428 @@
+package com.sada.note.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sada.note.LocalSyncReminders
+import com.sada.note.data.Account
+import com.sada.note.data.Describe
+import com.sada.note.data.Link
+import com.sada.note.data.LocalStore
+import com.sada.note.data.Status
+import com.sada.note.data.money
+import com.sada.note.data.showDay
+import com.sada.note.data.today
+import com.sada.note.i18n.LocalSadaStrings
+import com.sada.note.theme.Cinema
+import com.megatransition.core.app.rememberHaptics
+import com.megatransition.core.ui.bouncyClickable
+import com.megatransition.core.ui.entrance
+import kotlinx.coroutines.delay
+
+/** Brand ink from the logo, used for the summary "ticket". */
+private val Ink = Color(0xFF142038)
+
+fun linkIcon(link: Link) = when (link) {
+    Link.Phone -> CinemaIcons.Phone
+    Link.Mail -> CinemaIcons.Mail
+    Link.Social -> CinemaIcons.Social
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AccountsScreen(
+    contentPadding: PaddingValues,
+    onOpen: (String) -> Unit,
+    onFunPay: () -> Unit,
+) {
+    val store = LocalStore.current
+    val s = LocalSadaStrings.current
+    val c = Cinema.colors
+    var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    val all = store.accounts
+    val rows = if (filter == null) all else all.filter { it.status.key == filter }
+    val readyCount = all.count { it.isReady(store.waitDays) }
+
+    // Below the status bar, so the sticky filters stop right under it.
+    LazyColumn(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "header") {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .entrance(0),
+            ) {
+                Text("Sada Note", style = Cinema.type.display.copy(fontSize = 30.sp), color = c.text, maxLines = 1)
+                Text(s.tagline, style = Cinema.type.caption, color = c.textSecondary, maxLines = 1)
+            }
+        }
+        item(key = "summary") { SummaryCard(onFunPay, Modifier.padding(horizontal = 16.dp).entrance(1)) }
+        if (readyCount > 0) {
+            item(key = "ready") {
+                ReadyBanner(readyCount, Modifier.animateItem().padding(horizontal = 16.dp)) { filter = Status.Wait.key }
+            }
+        }
+        if (all.isNotEmpty()) {
+            stickyHeader(key = "chips") {
+                val options = listOf<Pair<String?, String>>(null to s.all) + Status.entries.map { it.key to s.chip(it) }
+                LazyRow(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(c.background)
+                        .padding(vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(options, key = { it.first ?: "all" }) { (key, label) ->
+                        val count = if (key == null) all.size else all.count { it.status.key == key }
+                        FilterChip(
+                            label = "$label · $count",
+                            selected = filter == key,
+                            onClick = { filter = key },
+                            dot = key?.let { statusColor(Status.of(it)) },
+                        )
+                    }
+                }
+            }
+        }
+        if (rows.isEmpty()) {
+            item(key = "empty") {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 40.dp, vertical = 40.dp)
+                        .entrance(3),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(c.accent.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(CinemaIcons.Gamepad, null, tint = c.accent, modifier = Modifier.size(32.dp))
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    EmptyText(if (all.isEmpty()) s.empty else s.noneInFilter)
+                }
+            }
+        } else {
+            items(rows, key = { it.id }) { account ->
+                AccountCard(
+                    account,
+                    onClick = { onOpen(account.id) },
+                    modifier = Modifier
+                        .animateItem()
+                        .padding(horizontal = 16.dp),
+                )
+            }
+        }
+    }
+}
+
+/** "Ready to list: N" — accounts whose waiting period is over. Tapping shows the waiting ones. */
+@Composable
+private fun ReadyBanner(count: Int, modifier: Modifier, onClick: () -> Unit) {
+    val c = Cinema.colors
+    val s = LocalSadaStrings.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Row(
+        modifier
+            .fillMaxWidth()
+            .bouncyClickable(pressedScale = 0.97f, onClick = onClick)
+            .clip(RoundedCornerShape(14.dp))
+            .background(c.accent)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(s.readyN + count, style = Cinema.type.button.copy(fontSize = 15.sp), color = c.onAccent, modifier = Modifier.weight(1f))
+        Icon(CinemaIcons.Chevron, null, tint = c.onAccent, modifier = Modifier.size(18.dp).graphicsLayer { scaleX = if (rtl) -1f else 1f })
+    }
+}
+
+@Composable
+private fun SummaryCard(onFunPay: () -> Unit, modifier: Modifier = Modifier) {
+    val store = LocalStore.current
+    val s = LocalSadaStrings.current
+    val c = Cinema.colors
+    val t = Cinema.type
+    val accounts = store.accounts
+    val m = store.money
+    val sold = accounts.filter { it.status == Status.Sold }
+    val stock = accounts.filter { it.status != Status.Sold }
+    val profit = sold.sumOf { m.profit(it) }
+    val muted = Color(0xFFAAB6CC)
+
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .drawBehind {
+                drawRect(Brush.linearGradient(listOf(Ink, Color(0xFF0B1222)), start = Offset.Zero, end = Offset(size.width, size.height)))
+                drawCircle(
+                    Brush.radialGradient(listOf(c.accent.copy(alpha = 0.42f), Color.Transparent), center = Offset(size.width * 0.95f, 0f), radius = size.width * 0.6f),
+                    radius = size.width * 0.6f,
+                    center = Offset(size.width * 0.95f, 0f),
+                )
+                drawCircle(
+                    Brush.radialGradient(listOf(c.sold.copy(alpha = 0.22f), Color.Transparent), center = Offset(0f, size.height), radius = size.width * 0.5f),
+                    radius = size.width * 0.5f,
+                    center = Offset(0f, size.height),
+                )
+            }
+            .padding(18.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Stat(stock.size.toString(), s.stock, "${money(stock.sumOf { it.cost })} TMT", Modifier.weight(1f), muted)
+            Divider()
+            Stat(sold.size.toString(), s.soldN, null, Modifier.weight(1f), muted)
+            Divider()
+            Stat("${money(profit)} $", s.profit, null, Modifier.weight(1.25f), muted, valueColor = if (profit < 0) Color(0xFFFF8A80) else Color.White)
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // The numbers behind the profit; they are changed in Settings.
+            Text(
+                "1 $ = ${money(m.rate)} TMT\n${s.fee}: ${money(m.fee)} % + ${money(m.fix)} $",
+                style = t.caption,
+                color = muted,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(10.dp))
+            Row(
+                Modifier
+                    .bouncyClickable(pressedScale = 0.93f, onClick = onFunPay)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(c.accent)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(CinemaIcons.External, s.funpayHint, tint = c.onAccent, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("FunPay", style = t.button.copy(fontSize = 14.sp), color = c.onAccent)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Divider() {
+    Box(
+        Modifier
+            .padding(horizontal = 10.dp)
+            .width(1.dp)
+            .fillMaxHeight()
+            .background(Color.White.copy(alpha = 0.16f)),
+    )
+}
+
+@Composable
+private fun Stat(value: String, label: String, extra: String?, modifier: Modifier, muted: Color, valueColor: Color = Color.White) {
+    val t = Cinema.type
+    Column(modifier) {
+        Text(value, style = t.headline.copy(fontSize = 24.sp, lineHeight = 28.sp), color = valueColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = t.caption, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (extra != null) Text(extra, style = t.caption.copy(fontWeight = FontWeight.Bold), color = Cinema.colors.accent, maxLines = 1)
+    }
+}
+
+/** One account: artwork with a status stripe, prices, profit and quick actions. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun AccountCard(account: Account, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val store = LocalStore.current
+    val s = LocalSadaStrings.current
+    val c = Cinema.colors
+    val t = Cinema.type
+    val haptics = rememberHaptics()
+    val toaster = LocalToaster.current
+    val syncReminders = LocalSyncReminders.current
+    val ready = account.isReady(store.waitDays)
+    val color = if (ready) c.accent else statusColor(account.status)
+    val profit = store.money.profit(account)
+    // Extra info (date, days left) uses the short status name so it fits on one line.
+    val extra = account.status == Status.Sold && account.dSold.isNotEmpty() ||
+        account.status == Status.Wait && !ready && account.hasTimer
+    val statusText = buildString {
+        append(if (ready) s.ready else if (extra) s.chip(account.status) else s.status(account.status))
+        if (account.status == Status.Sold && account.dSold.isNotEmpty()) append(" · " + showDay(account.dSold))
+        if (account.status == Status.Wait && !ready && account.hasTimer) {
+            append(" · " + s.wLeft.replace("{n}", account.daysLeft(store.waitDays).toString()))
+        }
+    }
+
+    fun advance() {
+        val next = when (account.status) {
+            Status.Wait -> account.copy(status = Status.Listed)
+            Status.Listed -> account.copy(status = Status.Sold, dSold = today())
+            Status.Sold -> return
+        }
+        haptics.confirm()
+        store.upsert(next)
+        syncReminders(false)
+        toaster.show(s.stDone) {
+            store.upsert(account)
+            syncReminders(false)
+        }
+    }
+
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .heightIn(min = 132.dp)
+            .bouncyClickable(pressedScale = 0.98f) {
+                haptics.tick()
+                onClick()
+            }
+            .clip(RoundedCornerShape(18.dp))
+            .background(c.surface),
+    ) {
+        AccountArt(account, Modifier.width(84.dp).fillMaxHeight()) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(5.dp)
+                    .fillMaxHeight()
+                    .background(color),
+            )
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+        ) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        account.name(s.acc),
+                        style = t.title.copy(fontWeight = FontWeight.ExtraBold),
+                        color = c.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(statusText, style = t.label, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.width(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Link.entries.forEach { link ->
+                        val on = account.has(link)
+                        Box(
+                            Modifier
+                                .size(26.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (on) c.text else c.surfaceHigh),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(linkIcon(link), s.link(link), tint = if (on) c.surface else c.textTertiary, modifier = Modifier.size(15.dp))
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Price(s.buy, "${money(account.cost)} TMT")
+                Spacer(Modifier.width(16.dp))
+                Price(s.sell, "${money(account.price)} $")
+                Spacer(Modifier.weight(1f))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(s.profit, style = t.caption.copy(fontSize = 11.sp), color = c.textSecondary)
+                    Text(
+                        (if (profit > 0) "+" else "") + money(profit) + " $",
+                        style = t.title.copy(fontSize = 15.sp),
+                        color = if (profit < 0) c.danger else c.sold,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (account.status != Status.Sold) {
+                    MiniAction(if (account.status == Status.Wait) s.qList else s.qSold, null, primary = true, onClick = ::advance)
+                }
+                CopyMini(s.qShort) { Describe.short(account, store) }
+                CopyMini(s.qLong) { Describe.long(account, store) }
+            }
+        }
+    }
+}
+
+/** Copy chip on a card: the icon becomes a check for a second. */
+@Composable
+private fun CopyMini(label: String, text: () -> String) {
+    val context = LocalContext.current
+    var done by remember { mutableIntStateOf(0) }
+    LaunchedEffect(done) {
+        if (done > 0) {
+            delay(1000)
+            done = 0
+        }
+    }
+    MiniAction(label, if (done > 0) CinemaIcons.Check else CinemaIcons.Copy, primary = false) {
+        val v = text()
+        if (v.isNotEmpty()) {
+            copyToClipboard(context, v)
+            done++
+        }
+    }
+}
+
+@Composable
+private fun Price(label: String, value: String) {
+    Column {
+        Text(label, style = Cinema.type.caption.copy(fontSize = 11.sp), color = Cinema.colors.textSecondary)
+        Text(value, style = Cinema.type.title.copy(fontSize = 15.sp), color = Cinema.colors.text, maxLines = 1)
+    }
+}

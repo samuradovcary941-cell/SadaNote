@@ -1,0 +1,44 @@
+# Sada Note
+
+Android app for tracking PUBG accounts bought and sold on FunPay. Native port of the original
+web app (`index.html`), built on the **Cinema** design from
+[Bega2005/template](https://github.com/Bega2005/template/tree/template-cinema): liquid-glass tab
+bar, glass back buttons, Lens theme transition, Manrope type.
+
+## Features
+
+Same functions as the web app (`index.html`), field-for-field compatible:
+
+- Accounts through the chain: purchase → waiting for the bindings to settle → listed on FunPay → sold.
+  Email/password and phone number with copy buttons, bindings, photo, purchase and sale dates.
+- Waiting period (3 / 7 / 14 days or custom): "Ready to list" banner, days left on the card and a
+  reminder notification at 10:00 on the due day.
+- Quick actions on cards: next status (with Undo), copy short / long description.
+- FunPay lot parameters, short and long descriptions (bullet color, bold PUBG MOBILE, 100-char
+  counter), translation to English with an editable dictionary, sending the lot JSON plus up to
+  10 pictures to the bot.
+- Profit after FunPay's withdrawal fee (% + fixed $) and the TMT rate; monthly profit report.
+- FunPay (native port of the FunPay module, no WebView): sign in with golden_key (stored with
+  EncryptedSharedPreferences), chats with replies, raising lots, a foreground service for
+  auto-raise and new-message notifications, forwarding chats to Telegram, and publishing a lot
+  straight from an account (descriptions RU/EN, price, lot parameters, pictures, auto delivery).
+  The publisher always checks the section form first; fields the form lacks are not sent.
+- Password-protected backups (PBKDF2-SHA256 200k + AES-256-GCM), same file format as the web app.
+- 4-digit PIN with fingerprint; asked only on a fresh start of the app (not when it just goes to the background).
+- Russian, Turkmen, Turkish, English; light/dark theme, accent colors.
+
+## What's new in 1.5.0
+
+- Translation to English can be corrected by hand: every phrase has its own editable field (and a redo button); fixes stay in the dictionary.
+- Chats show which product the buyer means (lot he is looking at, latest orders), with a one-tap link to your account; the chat list and the notification show it too, and a tap on a notification opens that chat.
+- A phone number bound to the in-game account always adds the sentence about rebinding it to the long description (RU and EN).
+- "Network error, retry" is gone: only real connection problems say so, everything else shows what FunPay actually answered; chats and raising no longer break each other.
+- Several FunPay accounts (one golden_key each): switch in the FunPay and Chats tabs, the background service raises lots and watches chats of all of them.
+- The PIN / fingerprint is asked only after a fresh start (app swiped away, phone restarted), not when the app goes to the background.
+
+## Build
+
+`./gradlew :app:assembleRelease` → `app/build/outputs/apk/release/`.
+GitHub Actions builds every push and publishes a release `v<versionName>` from `main`.
+
+Modules: `core/` (shared engine from the template: settings, languages, transitions) and `app/`.

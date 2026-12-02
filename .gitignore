@@ -1,0 +1,19 @@
+# Gradle / Android Studio
+.gradle/
+build/
+/local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+.kotlin/
+
+# Signing material must never be committed
+*.jks
+*.keystore
+keystore.properties
+
+# The app signing key lives in signing/ on purpose (private repo) so every build updates in place.
+!signing/sada-note.jks

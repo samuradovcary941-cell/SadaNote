@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- All in-app text lives in Kotlin (i18n/SadaStrings.kt) so language switches are instant. -->
+    <string name="app_name">Sada Note</string>
+</resources>

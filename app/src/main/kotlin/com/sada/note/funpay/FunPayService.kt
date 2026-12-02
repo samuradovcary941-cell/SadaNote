@@ -1,0 +1,288 @@
+package com.sada.note.funpay
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import com.sada.note.MainActivity
+import com.sada.note.data.Store
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * Background work for every FunPay account: auto-raising lots and notifications about new chat
+ * messages (with the product the buyer is writing about; a tap opens that chat).
+ * Start: FunPayService.start(ctx)   Stop: FunPayService.stop(ctx)
+ * Not tested against live FunPay (it relies on FunPayClient).
+ */
+class FunPayService : Service() {
+
+    companion object {
+        private const val CH_SERVICE = "funpay_service"
+        private const val CH_CHATS = "funpay_chats"
+        private const val ID_SERVICE = 1
+        private const val ID_ALERT = 2
+        private const val ID_CHAT_BASE = 1000
+        private const val POLL_MS = 45_000L           // how often chats are checked
+        const val EXTRA_AUTO_RAISE = "auto_raise"
+        const val EXTRA_CHAT_ID = "chat_id"
+        const val EXTRA_CHAT_NAME = "chat_name"
+        const val EXTRA_PROFILE = "profile_id"
+
+        fun start(ctx: Context, autoRaise: Boolean = true) {
+            val i = Intent(ctx, FunPayService::class.java).putExtra(EXTRA_AUTO_RAISE, autoRaise)
+            ctx.startForegroundService(i)   // Android 13+: ask for POST_NOTIFICATIONS first
+        }
+
+        fun stop(ctx: Context) {
+            ctx.stopService(Intent(ctx, FunPayService::class.java))
+        }
+
+        /** Last status line and whether the service is running, for the FunPay screen. */
+        val status = kotlinx.coroutines.flow.MutableStateFlow("")
+        val running = kotlinx.coroutines.flow.MutableStateFlow(false)
+    }
+
+    /** State of one FunPay account inside the loop. */
+    private class Worker(val profile: FpProfile) {
+        val client = FunPayClient(profile.key)
+        val seen = HashSet<String>()          // "id:text" of notifications already shown
+        var firstPoll = true
+        var nextRaiseAt = 0L
+        var raiseLine = ""
+        var chatsError = ""
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var job: Job? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CH_SERVICE, "Работа в фоне", NotificationManager.IMPORTANCE_LOW),
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_CHATS, "Новые сообщения", NotificationManager.IMPORTANCE_HIGH),
+        )
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val autoRaise = intent?.getBooleanExtra(EXTRA_AUTO_RAISE, true) ?: true
+        ServiceCompat.startForeground(
+            this, ID_SERVICE, serviceNotification("Запуск…"),
+            if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
+        )
+        running.value = true
+        if (job?.isActive != true) job = scope.launch { loop(autoRaise) }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        running.value = false
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    // ---------- Main loop ----------
+
+    private suspend fun loop(autoRaise: Boolean) {
+        val workers = LinkedHashMap<String, Worker>()
+        val dead = HashSet<String>()          // accounts whose golden_key no longer works
+        var backoff = POLL_MS
+
+        while (scope.isActive) {
+            // Accounts are read every round, so adding or removing one needs no restart.
+            val profiles = runCatching { SecureStore.profiles(this) }.getOrDefault(emptyList())
+            if (profiles.isEmpty()) {
+                fail("golden_key не задан")
+                return
+            }
+            val ids = profiles.map { it.id }.toSet()
+            workers.keys.retainAll(ids)
+            dead.retainAll(ids)
+            for (p in profiles) if (p.id !in dead) workers.getOrPut(p.id) { Worker(p) }
+
+            var netFail = false
+            for (w in workers.values.toList()) {
+                try {
+                    poll(w, autoRaise)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: UnauthorizedException) {
+                    dead += w.profile.id
+                    workers.remove(w.profile.id)
+                    expired(w.profile)
+                } catch (e: Exception) {
+                    // Connection problems and FunPay-side problems are told apart (see fpText).
+                    w.chatsError = e.fpText()
+                    if (e is java.io.IOException) netFail = true
+                }
+            }
+            if (profiles.all { it.id in dead }) {
+                fail("golden_key устарел — введите новый")
+                return
+            }
+            updateStatus(workers.values.joinToString("\n") { lineOf(it) })
+            backoff = if (netFail) (backoff * 2).coerceAtMost(5 * 60_000L) else POLL_MS
+            delay(backoff)
+        }
+    }
+
+    /** One round for one account. Chats and raising fail independently of each other. */
+    private suspend fun poll(w: Worker, autoRaise: Boolean) {
+        val client = w.client
+        if (client.userId == 0L) client.connect()
+
+        // chats
+        try {
+            val chats = client.fetchChats()
+            for (c in chats.filter { it.unread }) {
+                val k = "${c.id}:${c.text}"
+                if (w.seen.add(k) && !w.firstPoll) notifyChat(w, c)
+            }
+            if (w.seen.size > 500) w.seen.clear()
+            w.firstPoll = false
+            w.chatsError = ""
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: UnauthorizedException) {
+            throw e
+        } catch (e: Exception) {
+            w.chatsError = "чаты: " + e.fpText()
+        }
+
+        // auto-raise
+        if (autoRaise && System.currentTimeMillis() >= w.nextRaiseAt) {
+            try {
+                val r = client.raiseAll()
+                FunPayHub.get(applicationContext).recordRaise(w.profile.id, r) // countdowns on the FunPay screen
+                val waitSec = r.waiting.minOfOrNull { it.second }
+                w.nextRaiseAt = System.currentTimeMillis() +
+                    ((waitSec ?: if (r.errors.isNotEmpty()) 600L else 3600L).coerceAtLeast(60L) + 5) * 1000
+                w.raiseLine = when {
+                    r.raised.isNotEmpty() -> "поднято: ${r.raised.joinToString()}"
+                    r.noLots -> "нет лотов для поднятия"
+                    r.errors.isNotEmpty() -> "ошибка поднятия: ${r.errors.first().second}"
+                    else -> w.raiseLine
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: UnauthorizedException) {
+                throw e
+            } catch (e: Exception) {
+                w.nextRaiseAt = System.currentTimeMillis() + 5 * 60_000L
+                w.raiseLine = "поднятие: " + e.fpText()
+            }
+        }
+    }
+
+    private fun lineOf(w: Worker): String {
+        val name = w.client.username.ifBlank { w.profile.name }.ifBlank { "FunPay" }
+        val bits = listOf(w.raiseLine, w.chatsError).filter { it.isNotEmpty() }
+        return if (bits.isEmpty()) "$name: работает" else "$name: " + bits.joinToString(" · ")
+    }
+
+    // ---------- Notifications ----------
+
+    private fun openAppIntent(): PendingIntent {
+        val launch = packageManager.getLaunchIntentForPackage(packageName)
+        return PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    /** Tapping the notification opens this very chat (and switches to the right FunPay account). */
+    private fun chatIntent(w: Worker, c: ChatItem, requestCode: Int): PendingIntent {
+        val i = Intent(this, MainActivity::class.java)
+            .putExtra(EXTRA_CHAT_ID, c.id)
+            .putExtra(EXTRA_CHAT_NAME, c.name)
+            .putExtra(EXTRA_PROFILE, w.profile.id)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        return PendingIntent.getActivity(this, requestCode, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    private fun serviceNotification(text: String): Notification =
+        NotificationCompat.Builder(this, CH_SERVICE)
+            .setSmallIcon(com.sada.note.R.drawable.ic_notification)
+            .setContentTitle("FunPay")
+            .setContentText(text.lineSequence().firstOrNull().orEmpty())
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setOngoing(true)
+            .setContentIntent(openAppIntent())
+            .build()
+
+    private fun updateStatus(text: String) {
+        status.value = text
+        getSystemService(NotificationManager::class.java).notify(ID_SERVICE, serviceNotification(text))
+    }
+
+    private suspend fun notifyChat(w: Worker, c: ChatItem) {
+        // Which product the buyer means: the lot he is looking at or his latest order. Best effort.
+        var product = ""
+        try {
+            val cx = withTimeoutOrNull(10_000) { w.client.fetchChatContext(c.id) }
+            product = cx?.orders?.firstOrNull { it.title.isNotBlank() }?.title ?: cx?.viewing?.title.orEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The notification still goes out, just without the product line.
+        }
+        if (product.isNotEmpty()) runCatching { Store.get(applicationContext).setChatLot(c.id, product) }
+
+        val several = runCatching { SecureStore.profiles(this).size > 1 }.getOrDefault(false)
+        val title = c.name.ifBlank { "Новое сообщение" } + if (several) " · " + w.profile.name.ifBlank { "FunPay" } else ""
+        val body = if (product.isEmpty()) c.text else c.text + "\n\n📦 " + product
+        val id = ID_CHAT_BASE + ((w.profile.id + c.id).hashCode() and 0xFFFF)
+        val n = NotificationCompat.Builder(this, CH_CHATS)
+            .setSmallIcon(com.sada.note.R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(c.text)
+            .setSubText(product.ifEmpty { null })
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setAutoCancel(true)
+            .setContentIntent(chatIntent(w, c, id))
+            .build()
+        getSystemService(NotificationManager::class.java).notify(id, n)
+    }
+
+    private fun expired(p: FpProfile) {
+        val n = NotificationCompat.Builder(this, CH_CHATS)
+            .setSmallIcon(com.sada.note.R.drawable.ic_notification)
+            .setContentTitle("golden_key устарел")
+            .setContentText("Аккаунт ${p.name.ifBlank { "FunPay" }}: введите новый ключ")
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent())
+            .build()
+        getSystemService(NotificationManager::class.java).notify(ID_ALERT + 1 + (p.id.hashCode() and 0xFF), n)
+    }
+
+    private fun fail(text: String) {
+        status.value = text
+        val n = NotificationCompat.Builder(this, CH_CHATS)
+            .setSmallIcon(com.sada.note.R.drawable.ic_notification)
+            .setContentTitle("FunPay остановлен")
+            .setContentText(text)
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent())
+            .build()
+        getSystemService(NotificationManager::class.java).notify(ID_ALERT, n)
+        stopSelf()
+    }
+}
