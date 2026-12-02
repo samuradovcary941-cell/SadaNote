@@ -27,7 +27,7 @@ Same functions as the web app (`index.html`), field-for-field compatible:
 - 4-digit PIN with fingerprint; asked only on a fresh start of the app (not when it just goes to the background).
 - Russian, Turkmen, Turkish, English; light/dark theme, accent colors.
 
-## What's new in 1.5.0
+## What's new in 1.5.0 / 1.5.1 (1.5.1 also shows the error text if the app crashes)
 
 - Translation to English can be corrected by hand: every phrase has its own editable field (and a redo button); fixes stay in the dictionary.
 - Chats show which product the buyer means (lot he is looking at, latest orders), with a one-tap link to your account; the chat list and the notification show it too, and a tap on a notification opens that chat.

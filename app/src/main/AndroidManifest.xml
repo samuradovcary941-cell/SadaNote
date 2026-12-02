@@ -39,6 +39,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Shows the error text if the app crashes (own process, so it survives the crash). -->
+        <activity
+            android:name=".CrashActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:process=":crash"
+            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
+
         <receiver
             android:name=".data.ReminderReceiver"
             android:exported="false" />

@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
     private var loaded by mutableStateOf<Pair<AppSettings, Store>?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        CrashReporter.install(this)
         // Keep the system splash up until settings and data are read, so the first frame is final.
         installSplashScreen().setKeepOnScreenCondition { loaded == null }
         super.onCreate(savedInstanceState)

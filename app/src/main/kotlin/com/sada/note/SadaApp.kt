@@ -135,7 +135,8 @@ fun SadaApp(
         CinemaTheme(dark = dark, accentIndex = controller.settings.accentIndex) {
             // Asks for the PIN / fingerprint only when the app starts from scratch (swiped away from
             // recent apps, phone restarted). Going to the background and back does not lock it.
-            val lock = remember(store) { LockController(store).also { it.lock(autoBio = true) } }
+            val lock = remember(store) { LockController(store) }
+            LaunchedEffect(lock) { lock.lock(autoBio = true) }
             val toaster = remember { Toaster() }
             val context = LocalContext.current
             val funPay = remember { FunPayHub.get(context) }
