@@ -48,7 +48,9 @@ jobs:
           SADA_KEYSTORE_PASSWORD: ${{ secrets.SADA_KEYSTORE_PASSWORD }}
           SADA_KEY_ALIAS: ${{ secrets.SADA_KEY_ALIAS }}
           SADA_KEY_PASSWORD: ${{ secrets.SADA_KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease --stacktrace
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --stacktrace
 
       - name: Collect APK
         run: |
