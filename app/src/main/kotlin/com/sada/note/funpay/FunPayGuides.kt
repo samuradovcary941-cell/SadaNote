@@ -29,6 +29,79 @@ data class Guide(val n: Int, val title: String, val links: List<String>) {
     }
 }
 
+// ---------- Where a guide goes ----------
+
+private val GAME_ALIASES = listOf(
+    listOf("pubg", "пабг", "пубг") to "pubg",
+    listOf("counter strike", "counter-strike", "cs:go", "csgo", "cs 2", "кс го", "кс2", "кс 2") to "counter-strike",
+    listOf("dota", "дота") to "dota",
+    listOf("roblox", "роблокс") to "roblox",
+    listOf("rust", "раст") to "rust",
+    listOf("fortnite", "фортнайт") to "fortnite",
+    listOf("brawl stars", "бравл") to "brawl stars",
+    listOf("clash of clans", "клеш оф кленс", "клэш оф кланс") to "clash of clans",
+    listOf("clash royale", "клеш рояль") to "clash royale",
+    listOf("standoff", "стандофф") to "standoff",
+    listOf("black russia", "блек раша", "блэк раша") to "black russia",
+    listOf("albion", "альбион") to "albion",
+    listOf("tarkov", "таркоф") to "tarkov",
+    listOf("genshin", "геншин") to "genshin",
+    listOf("valorant", "валорант") to "valorant",
+    listOf("apex", "апекс") to "apex",
+    listOf("warzone", "варзон") to "warzone",
+    listOf("call of duty", "колл оф дьюти", "калл оф дьюти") to "call of duty",
+    listOf("dayz", "дейз") to "dayz",
+    listOf("eve online") to "eve",
+    listOf("minecraft", "майнкрафт") to "minecraft",
+    listOf("gta", "гта") to "gta",
+    listOf("among us", "амонг") to "among us",
+    listOf("world of tanks", "wot") to "world of tanks",
+    listOf("world of warcraft", "wow") to "world of warcraft",
+    listOf("overwatch") to "overwatch",
+    listOf("diablo") to "diablo",
+    listOf("new world") to "new world",
+    listOf("path of exile", "poe") to "path of exile",
+    listOf("arma") to "arma",
+    listOf("archeage", "архейдж") to "archeage",
+    listOf("lost ark", "лост арк") to "lost ark",
+    listOf("sea of thieves") to "sea of thieves",
+    listOf("stalker", "сталкер", "сталкрафт") to "stalker",
+    listOf("assassin") to "assassin",
+)
+
+private val GUIDE_SECTION = Regex("(?i)обучен|гайд|guide|coaching|tutorial")
+private val OTHER_SECTION = Regex("(?i)проч|other|услуг|service")
+
+/** Game keys of a guide: known games found in the title plus its Latin game name. */
+private fun Guide.gameKeys(): List<String> {
+    val low = title.lowercase()
+    // Match at a word start; short names (wow, poe, раст…) must be a whole word.
+    fun has(name: String): Boolean {
+        val tail = if (name.length <= 4) "(?![\\p{L}\\p{N}])" else ""
+        return Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(name) + tail).containsMatchIn(low)
+    }
+    val keys = GAME_ALIASES.filter { (names, _) -> names.any { has(it) } }.map { it.second }.toMutableList()
+    if (game.isNotEmpty()) keys += game.lowercase()
+    return keys.distinct()
+}
+
+/**
+ * The section of the account where this guide belongs: a "tutorial / guide" section (otherwise "other /
+ * services") of the guide's game among the account's sections. Null when the game cannot be told.
+ */
+fun resolveSection(g: Guide, sections: List<Section>): Section? {
+    for (key in g.gameKeys()) {
+        val inGame = sections.filter { val gn = it.gameName.lowercase(); gn.isNotEmpty() && (gn.contains(key) || (gn.length >= 4 && key.contains(gn))) }
+        inGame.firstOrNull { GUIDE_SECTION.containsMatchIn(it.name) }?.let { return it }
+        inGame.firstOrNull { OTHER_SECTION.containsMatchIn(it.name) }?.let { return it }
+    }
+    return null
+}
+
+/** A sensible default for guides whose game is unknown: any "tutorial / guide" section. */
+fun defaultGuideSection(sections: List<Section>): Section? =
+    sections.firstOrNull { GUIDE_SECTION.containsMatchIn(it.name) }
+
 object GuideCatalog {
     fun load(ctx: Context): List<Guide> = runCatching {
         val arr = JSONArray(ctx.assets.open("bonus_guides.json").bufferedReader().use { it.readText() })
@@ -56,8 +129,28 @@ private fun shortTitle(game: String, benefit: String, bonus: String): String {
 
 fun Guide.summaryRu() = shortTitle(game, benefit, BONUS_RU)
 
-/** English title only when the game name is Latin (the benefit is Russian and is not translated). */
-fun Guide.summaryEn(): String? = if (game.isNotEmpty()) shortTitle(game, "Guide & tips", BONUS_EN) else null
+private val EN_WORDS = listOf(
+    "гайд" to "Guide", "совет" to "Tips", "оптимизац" to "Optimization", "фпс" to "FPS", "fps" to "FPS",
+    "способ" to "Methods", "фарм" to "Farming", "серебр" to "Silver", "золот" to "Gold", "голд" to "Gold",
+    "новичк" to "Beginners", "прицел" to "Crosshair", "раскладк" to "Layout", "чувствительн" to "Sensitivity",
+    "скрипт" to "Script", "макрос" to "Macro", "заработ" to "Earnings", "пинг" to "Ping", "разрешен" to "Resolution",
+    "секрет" to "Secrets", "фишк" to "Tricks", "прохожден" to "Walkthrough", "настройк" to "Settings",
+    "конфиг" to "Configs", "аватар" to "Avatars", "пак" to "Pack", "промокод" to "Promo codes", "код" to "Codes",
+    "тайник" to "Stashes", "сборк" to "Builds", "лаг" to "Lag fix", "бонус" to "Bonus", "персонаж" to "Characters",
+)
+
+/** Rough English benefit built from known words of the title; falls back to a generic one. */
+private fun Guide.benefitEn(): String {
+    val out = LinkedHashSet<String>()
+    for (w in title.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length > 1 }) {
+        EN_WORDS.firstOrNull { (stem, _) -> w.startsWith(stem) }?.let { out += it.second }
+        if (out.size >= 3) break
+    }
+    return if (out.isEmpty()) "Game guide & tips" else out.joinToString(" ")
+}
+
+/** Always present: many sections require the English title as soon as they have English fields. */
+fun Guide.summaryEn(): String = shortTitle(game, benefitEn(), BONUS_EN)
 
 val DESC_RU = """🚀🔥🎮 ЦИФРОВЫЕ ТОВАРЫ И УСЛУГИ: СТИЛЬ И БЕЗОПАСНОСТЬ 💰🛒🛡️✨[🎁БОНУС ЗА ОТЗЫВ🎁]
 ✨ ПОЧЕМУ ВЫБИРАЮТ ЭТО ПРЕДЛОЖЕНИЕ:
@@ -107,7 +200,7 @@ Thank you for your purchase! If you have any questions, message me in chat — I
 fun Guide.toDraft(nodeId: Long, price: String): LotDraft {
     val extra = LinkedHashMap<String, String>()
     // English texts are filled in only when the section form has English fields (reported otherwise).
-    summaryEn()?.let { extra["fields[summary][en]"] = it }
+    extra["fields[summary][en]"] = summaryEn()
     extra["fields[desc][en]"] = DESC_EN
     extra["fields[payment_msg][en]"] = paymentEn()
     return LotDraft(
@@ -120,6 +213,19 @@ fun Guide.toDraft(nodeId: Long, price: String): LotDraft {
         active = true,
         extra = extra,
     )
+}
+
+/** Required selects/radios of the section form that are still empty: pick "guide"-like option, else the first. */
+private fun autoFill(r: PublishReport): Map<String, String> {
+    val out = LinkedHashMap<String, String>()
+    val guideLike = Regex("(?i)гайд|обучен|guide|инструкц|tutorial|совет")
+    for (f in r.fields) {
+        if (!f.required || !r.payload[f.name].isNullOrBlank() || f.options.isEmpty()) continue
+        val opts = f.options.filter { it.first.isNotBlank() }
+        val pick = opts.firstOrNull { guideLike.containsMatchIn(it.second) } ?: opts.firstOrNull()
+        if (pick != null) out[f.name] = pick.first
+    }
+    return out
 }
 
 /** Creates one lot per guide in [nodeId]; lots whose title already exists in the section are skipped. */
@@ -137,11 +243,21 @@ suspend fun publishGuides(
     for (g in guides) {
         val name = "#${g.n} ${g.game.ifEmpty { g.benefit }}".take(48)
         try {
-            val draft = g.toDraft(nodeId, price)
+            var draft = g.toDraft(nodeId, price)
             if (draft.summary.trim() in existing) {
                 onLine(CopyLine("= $name: уже есть", null)); continue
             }
-            val check = publisher.check(draft)
+            var check = publisher.check(draft)
+            // Required selects of the section (e.g. "Тип") are filled in automatically, two rounds at most.
+            repeat(2) {
+                if (check.missing.isNotEmpty()) {
+                    val fill = autoFill(check)
+                    if (fill.isNotEmpty()) {
+                        draft = draft.copy(extra = draft.extra + fill)
+                        check = publisher.check(draft)
+                    }
+                }
+            }
             if (!currencyShown) {
                 currencyShown = true
                 onLine(CopyLine("Цена $price, валюта аккаунта: ${check.currency ?: "?"}", null))

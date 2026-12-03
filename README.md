@@ -46,7 +46,7 @@ Same functions as the web app (`index.html`), field-for-field compatible:
 
 ## Bonus guides
 
-FunPay tab → "Bonus guides": one lot per guide of the bundled catalog (`assets/bonus_guides.json`, 468 guides with links, taken from the "500 товаров на фанпей" PDF). Pick the account, load its sections, choose the section, tick the guides (search by name or number) and create the lots. Each lot gets the short and detailed description with the "[🎁БОНУС ЗА ОТЗЫВ🎁]" mark and the guide link in the after-payment message; English texts are filled in when the section form has English fields. Lots whose title already exists in the section are skipped. The product link is never put into the public description.
+FunPay tab → "Bonus guides": one lot per guide of the bundled catalog (`assets/bonus_guides.json`, 468 guides with links, taken from the "500 товаров на фанпей" PDF). Pick the account (its sections load by itself); every guide goes to the Tutorial/Guide section of its own game (found by the game named in the title among your sections), the rest to the default section you pick. Tick the guides (search by name or number) and create the lots. Each lot gets the short and detailed description with the "[🎁БОНУС ЗА ОТЗЫВ🎁]" mark and the guide link in the after-payment message; English texts are filled in when the section form has English fields. Required select fields of the section form (e.g. "Тип") are filled in automatically (a "guide"-like option, else the first) and the English title is always set. Lots whose title already exists in the section are skipped. The product link is never put into the public description.
 
 ## Build
 

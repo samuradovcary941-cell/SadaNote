@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,7 +45,8 @@ import com.sada.note.funpay.Section
 import com.sada.note.funpay.UnauthorizedException
 import com.sada.note.funpay.fpText
 import com.sada.note.funpay.publishGuides
-import com.sada.note.funpay.summaryRu
+import com.sada.note.funpay.resolveSection
+import com.sada.note.funpay.defaultGuideSection
 import com.sada.note.glass.backdropSource
 import com.sada.note.glass.rememberBackdrop
 import com.sada.note.i18n.LocalSadaStrings
@@ -87,22 +89,39 @@ fun GuideLotsScreen(onBack: () -> Unit) {
         loading = true; error = ""; node = null
         scope.launch {
             runCatching { fp.ready(accountId).mySections() }
-                .onSuccess { sections = it; if (it.isEmpty()) error = s.glNoSections }
+                .onSuccess { sections = it; node = defaultGuideSection(it)?.nodeId; if (it.isEmpty()) error = s.glNoSections }
                 .onFailure { if (it is UnauthorizedException) fp.removeAccount(accountId); error = it.fpText() }
             loading = false
         }
     }
 
+    fun label(sec: Section?) = sec?.let { listOf(it.gameName, it.name).filter { x -> x.isNotBlank() }.joinToString(" · ") }.orEmpty()
+
+    // Every guide goes to the section of its game (tutorial/guide section); the rest use the default section.
+    val plan = remember(sections, node, guides) {
+        val secs = sections.orEmpty()
+        val def = secs.firstOrNull { it.nodeId == node }
+        guides.associate { it.n to (resolveSection(it, secs) ?: def) }
+    }
+
     fun run() {
-        val n = node ?: return
         if (busy) return
+        val secs = sections.orEmpty()
         val chosen = guides.filter { it.n in picked }
+        val groups = chosen.groupBy { plan[it.n]?.nodeId }
         busy = true
         lines = listOf(CopyLine(s.cpCopying, null))
         scope.launch {
             try {
                 val client: FunPayClient = fp.ready(accountId)
-                publishGuides(client, n, chosen, price.trim().replace(',', '.')) { lines = lines + it }
+                for ((nid, list) in groups) {
+                    if (nid == null) {
+                        list.forEach { lines = lines + CopyLine("✗ #${it.n}: ${s.glNoTarget}", false) }
+                        continue
+                    }
+                    lines = lines + CopyLine("→ " + label(secs.firstOrNull { it.nodeId == nid }), null)
+                    publishGuides(client, nid, list, price.trim().replace(',', '.')) { lines = lines + it }
+                }
                 haptics.confirm()
                 lines = lines + CopyLine(s.cpFinished, true)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -114,6 +133,9 @@ fun GuideLotsScreen(onBack: () -> Unit) {
             busy = false
         }
     }
+
+    // Sections load by themselves when the screen opens and when another account is picked.
+    LaunchedEffect(accountId) { loadSections() }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -207,7 +229,12 @@ fun GuideLotsScreen(onBack: () -> Unit) {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("#${g.n} " + g.title, style = t.caption, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(g.summaryRuPreview(), style = t.label, color = c.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            val target = plan[g.n]
+                            Text(
+                                "→ " + (if (target != null) label(target) else s.glNoTarget),
+                                style = t.label, color = if (target != null) c.textTertiary else c.danger,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
@@ -219,7 +246,7 @@ fun GuideLotsScreen(onBack: () -> Unit) {
                 AccentButton(
                     if (busy) s.cpCopying else s.glCreate + " (${picked.size})",
                     CinemaIcons.Upload,
-                    { when { busy -> {}; node == null -> lines = listOf(CopyLine(s.glPickSection, false)); else -> ask = true } },
+                    { when { busy -> {}; picked.any { plan[it] == null } -> lines = listOf(CopyLine(s.glPickSection, false)); else -> ask = true } },
                     Modifier.fillMaxWidth(),
                 )
             }
@@ -237,4 +264,3 @@ fun GuideLotsScreen(onBack: () -> Unit) {
     }
 }
 
-private fun Guide.summaryRuPreview(): String = summaryRu()

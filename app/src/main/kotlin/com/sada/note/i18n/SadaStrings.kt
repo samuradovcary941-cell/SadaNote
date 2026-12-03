@@ -255,6 +255,7 @@ class SadaStrings(private val m: Map<String, Any>) {
     val fpAccList: String get() = m.getValue("fpAccList") as String
     val fpAddAcc: String get() = m.getValue("fpAddAcc") as String
     val fpCurrent: String get() = m.getValue("fpCurrent") as String
+    val glNoTarget: String get() = m.getValue("glNoTarget") as String
     val glTitle: String get() = m.getValue("glTitle") as String
     val glHint: String get() = m.getValue("glHint") as String
     val glAccount: String get() = m.getValue("glAccount") as String
@@ -611,9 +612,10 @@ private val Russian = SadaStrings(
         "lcDeleting" to "Удаление…",
         "lcNoTargets" to "Нет других аккаунтов для копирования",
         "glTitle" to "Бонус-гайды",
-        "glHint" to "Лот на каждый гайд из каталога: ссылка уходит покупателю после оплаты, в названии «Бонус за отзыв»",
+        "glNoTarget" to "раздел не выбран",
+        "glHint" to "Каждый гайд сам ставится в раздел «Обучение/Гайды» своей игры; если игры нет в аккаунте, идёт в раздел по умолчанию",
         "glAccount" to "Аккаунт",
-        "glSection" to "Раздел для лотов",
+        "glSection" to "Раздел по умолчанию (для гайдов без найденной игры)",
         "glLoadSections" to "Загрузить разделы аккаунта",
         "glNoSections" to "Разделов нет: нужен хотя бы один лот в нужной игре",
         "glSearch" to "Поиск гайда",
@@ -927,9 +929,10 @@ private val Turkmen = SadaStrings(
         "lcDeleting" to "Pozulýar…",
         "lcNoTargets" to "Göçürmek üçin başga hasap ýok",
         "glTitle" to "Bonus gollanmalar",
-        "glHint" to "Katalogdaky her gollanma üçin lot: baglanyşyk töleginden soň iberilýär",
+        "glNoTarget" to "bölüm saýlanmady",
+        "glHint" to "Her gollanma öz oýnunyň «Öwretmek» bölümine goýulýar; tapylmasa, ýaly bölüme",
         "glAccount" to "Hasap",
-        "glSection" to "Lotlar üçin bölüm",
+        "glSection" to "Ýaly bölüm (oýny tapylmadyk gollanmalar üçin)",
         "glLoadSections" to "Hasabyň bölümlerini ýükle",
         "glNoSections" to "Bölüm ýok: iň bolmanda bir lot gerek",
         "glSearch" to "Gollanma gözle",
@@ -1243,9 +1246,10 @@ private val Turkish = SadaStrings(
         "lcDeleting" to "Siliniyor…",
         "lcNoTargets" to "Kopyalamak için başka hesap yok",
         "glTitle" to "Bonus rehberler",
-        "glHint" to "Katalogdaki her rehber için lot: bağlantı ödemeden sonra gönderilir",
+        "glNoTarget" to "bölüm seçilmedi",
+        "glHint" to "Her rehber kendi oyununun «Eğitim/Rehber» bölümüne konur; bulunamazsa varsayılan bölüme",
         "glAccount" to "Hesap",
-        "glSection" to "Lotlar için bölüm",
+        "glSection" to "Varsayılan bölüm (oyunu bulunamayan rehberler için)",
         "glLoadSections" to "Hesabın bölümlerini yükle",
         "glNoSections" to "Bölüm yok: en az bir lot gerekli",
         "glSearch" to "Rehber ara",
@@ -1559,9 +1563,10 @@ private val English = SadaStrings(
         "lcDeleting" to "Deleting…",
         "lcNoTargets" to "No other account to copy to",
         "glTitle" to "Bonus guides",
-        "glHint" to "One lot per catalog guide: the link is sent after payment, titles carry the review bonus mark",
+        "glNoTarget" to "no section",
+        "glHint" to "Each guide goes to the Tutorial/Guide section of its own game; if the game is missing, to the default section",
         "glAccount" to "Account",
-        "glSection" to "Section for the lots",
+        "glSection" to "Default section (for guides whose game is not found)",
         "glLoadSections" to "Load the account's sections",
         "glNoSections" to "No sections: the account needs at least one lot in that game",
         "glSearch" to "Search guides",
