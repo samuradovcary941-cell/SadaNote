@@ -5,6 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.FormBody
+import org.json.JSONObject
 import org.jsoup.Jsoup
 
 /*
@@ -15,7 +17,8 @@ import org.jsoup.Jsoup
  */
 
 /** One of the seller's own lots as listed on its section page. */
-data class MyLot(val offerId: Long, val nodeId: Long, val section: String, val title: String, val price: String)
+/** [game] is the category (e.g. "PUBG Mobile"), [section] the lot section inside it. */
+data class MyLot(val offerId: Long, val nodeId: Long, val section: String, val title: String, val price: String, val game: String = "")
 
 /** A lot read from its edit form: everything needed to publish the same lot on another account. */
 class LotSource(
@@ -63,7 +66,7 @@ class FunPayLotCopier(private val client: FunPayClient) {
             client.lock.withLock {
                 val (code, html) = client.getPage("$BASE/lots/${sec.nodeId}/trade")
                 if (code != 200) return@withLock
-                val section = listOf(sec.gameName, sec.name).filter { it.isNotBlank() }.joinToString(" · ")
+                val section = sec.name
                 for (a in Jsoup.parse(html, BASE).select("a.tc-item")) {
                     val offer = OFFER_RE.find(a.attr("href"))?.groupValues?.get(1)?.toLongOrNull()
                         ?: a.attr("data-offer").toLongOrNull()
@@ -72,6 +75,7 @@ class FunPayLotCopier(private val client: FunPayClient) {
                         offer, sec.nodeId, section,
                         a.selectFirst(".tc-desc-text")?.text()?.trim().orEmpty(),
                         a.selectFirst(".tc-price")?.text()?.trim().orEmpty(),
+                        sec.gameName,
                     )
                 }
             }
@@ -124,6 +128,29 @@ class FunPayLotCopier(private val client: FunPayClient) {
                 carry = carry,
                 currency = pub.currencyOf(form),
             )
+        }
+    }
+
+    /** Deletes one lot (offerSave with deleted=1, as FunPayCardinal does). Irreversible. */
+    suspend fun delete(offerId: Long) = withContext(Dispatchers.IO) {
+        client.lock.withLock {
+            val editUrl = "$BASE/lots/offerEdit?offer=$offerId"
+            val (code, _) = client.getPage(editUrl)   // also refreshes the csrf token
+            if (code == 404) return@withLock          // already gone
+            if (code != 200) throw FunPayException("offerEdit: HTTP $code")
+            val body = FormBody.Builder()
+                .add("csrf_token", client.csrf.orEmpty())
+                .add("offer_id", offerId.toString())
+                .add("node_id", "")
+                .add("location", "")
+                .add("deleted", "1")
+                .build()
+            val (c2, t2) = client.exec(client.xhr("$BASE/lots/offerSave", editUrl, body))
+            if (c2 != 200) throw FunPayException("offerSave: HTTP $c2 ${t2.take(150)}")
+            val json = runCatching { JSONObject(t2) }.getOrNull()
+            if (json != null && (client.truthy(json.opt("error")) || json.optJSONArray("errors")?.length().let { it != null && it > 0 })) {
+                throw FunPayException(t2.take(200))
+            }
         }
     }
 
@@ -231,5 +258,30 @@ suspend fun copyLots(
             }
             delay(1500)
         }
+    }
+}
+
+/** Deletes [lots] one by one; [onDeleted] is called for every lot that is gone. */
+suspend fun deleteLots(
+    client: FunPayClient,
+    lots: List<MyLot>,
+    onLine: (CopyLine) -> Unit,
+    onDeleted: (Long) -> Unit,
+) {
+    val worker = FunPayLotCopier(client)
+    for (lot in lots) {
+        val name = lot.title.ifBlank { "#${lot.offerId}" }
+        try {
+            worker.delete(lot.offerId)
+            onDeleted(lot.offerId)
+            onLine(CopyLine("✓ $name", true))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: UnauthorizedException) {
+            onLine(CopyLine("✗ golden_key недействителен", false)); break
+        } catch (e: Exception) {
+            onLine(CopyLine("✗ $name: ${e.fpText()}", false))
+        }
+        delay(1200)
     }
 }

@@ -40,9 +40,13 @@ Same functions as the web app (`index.html`), field-for-field compatible:
 ## Copying lots to twinks
 
 - Every FunPay account has a status: **Main** (the one lots are copied from) or **Twink**. Tap the status badge in the FunPay tab to make another account the main one (the first account added is main).
-- The "Copy" tab (it replaced the old Report tab): pick the twinks, load the main account's lots, tick the lots to copy and, for lots with auto delivery, tick the items (one line of the "secrets" field = one item) that go to the twinks.
+- The "Lots" tab (it replaced the old Report tab): pick the account (the list loads by itself), choose the twinks to copy to, see its lots (they are grouped by game: tick a game to take the whole category, or open it and tick single lots), tick the lots to copy or delete and, for lots with auto delivery, tick the items (one line of the "secrets" field = one item) that go to the twinks.
 - Texts, price, lot parameters and pictures are taken from the main lot's edit form and published on each twink through the same checked publisher. A lot the twink already has (same section and title) is skipped; a twink whose currency differs from the main account's is skipped, so a price is never silently converted.
 - Not tried on a live FunPay yet: reading your own lots (`/lots/<node>/trade`, `/lots/offerEdit?offer=<id>`) and downloading pictures are written after FunPayCardinal. The result list says what was copied or skipped and why.
+
+## Bonus guides
+
+FunPay tab → "Bonus guides": one lot per guide of the bundled catalog (`assets/bonus_guides.json`, 468 guides with links, taken from the "500 товаров на фанпей" PDF). Pick the account, load its sections, choose the section, tick the guides (search by name or number) and create the lots. Each lot gets the short and detailed description with the "[🎁БОНУС ЗА ОТЗЫВ🎁]" mark and the guide link in the after-payment message; English texts are filled in when the section form has English fields. Lots whose title already exists in the section are skipped. The product link is never put into the public description.
 
 ## Build
 

@@ -255,6 +255,28 @@ class SadaStrings(private val m: Map<String, Any>) {
     val fpAccList: String get() = m.getValue("fpAccList") as String
     val fpAddAcc: String get() = m.getValue("fpAddAcc") as String
     val fpCurrent: String get() = m.getValue("fpCurrent") as String
+    val glTitle: String get() = m.getValue("glTitle") as String
+    val glHint: String get() = m.getValue("glHint") as String
+    val glAccount: String get() = m.getValue("glAccount") as String
+    val glSection: String get() = m.getValue("glSection") as String
+    val glLoadSections: String get() = m.getValue("glLoadSections") as String
+    val glNoSections: String get() = m.getValue("glNoSections") as String
+    val glSearch: String get() = m.getValue("glSearch") as String
+    val glPrice: String get() = m.getValue("glPrice") as String
+    val glCreate: String get() = m.getValue("glCreate") as String
+    val glCreateQ: String get() = m.getValue("glCreateQ") as String
+    val glCreateHint: String get() = m.getValue("glCreateHint") as String
+    val glPickSection: String get() = m.getValue("glPickSection") as String
+    val lcNoAccounts: String get() = m.getValue("lcNoAccounts") as String
+    val lcSource: String get() = m.getValue("lcSource") as String
+    val lcTargets: String get() = m.getValue("lcTargets") as String
+    val lcSearch: String get() = m.getValue("lcSearch") as String
+    val lcRefresh: String get() = m.getValue("lcRefresh") as String
+    val lcDelete: String get() = m.getValue("lcDelete") as String
+    val lcDeleteQ: String get() = m.getValue("lcDeleteQ") as String
+    val lcDeleteWarn: String get() = m.getValue("lcDeleteWarn") as String
+    val lcDeleting: String get() = m.getValue("lcDeleting") as String
+    val lcNoTargets: String get() = m.getValue("lcNoTargets") as String
     val cpTab: String get() = m.getValue("cpTab") as String
     val cpTitle: String get() = m.getValue("cpTitle") as String
     val cpHint: String get() = m.getValue("cpHint") as String
@@ -577,9 +599,31 @@ private val Russian = SadaStrings(
         "fpAccList" to "Аккаунты FunPay",
         "fpAddAcc" to "Добавить аккаунт",
         "fpCurrent" to "Выбран сейчас",
-        "cpTab" to "Копия",
-        "cpTitle" to "Копирование лотов",
-        "cpHint" to "Лоты основного аккаунта можно выставить на твинки",
+        "cpTab" to "Лоты",
+        "lcNoAccounts" to "Добавьте аккаунт FunPay на вкладке FunPay",
+        "lcSource" to "Аккаунт с лотами",
+        "lcTargets" to "Копировать на",
+        "lcSearch" to "Поиск по лотам и играм",
+        "lcRefresh" to "Обновить",
+        "lcDelete" to "Удалить",
+        "lcDeleteQ" to "Удалить лотов: {n}?",
+        "lcDeleteWarn" to "Лоты будут удалены с аккаунта {a}. Отменить это нельзя.",
+        "lcDeleting" to "Удаление…",
+        "lcNoTargets" to "Нет других аккаунтов для копирования",
+        "glTitle" to "Бонус-гайды",
+        "glHint" to "Лот на каждый гайд из каталога: ссылка уходит покупателю после оплаты, в названии «Бонус за отзыв»",
+        "glAccount" to "Аккаунт",
+        "glSection" to "Раздел для лотов",
+        "glLoadSections" to "Загрузить разделы аккаунта",
+        "glNoSections" to "Разделов нет: нужен хотя бы один лот в нужной игре",
+        "glSearch" to "Поиск гайда",
+        "glPrice" to "Цена",
+        "glCreate" to "Создать лоты",
+        "glCreateQ" to "Создать лотов: {n}?",
+        "glCreateHint" to "Короткое и подробное описание с пометкой «Бонус за отзыв», ссылка в сообщении после оплаты. Уже существующие лоты пропускаются.",
+        "glPickSection" to "Выберите раздел для лотов",
+        "cpTitle" to "Управление лотами",
+        "cpHint" to "Выбирайте игры целиком или отдельные лоты: копируйте их на другие аккаунты или удаляйте",
         "cpMain" to "Основной",
         "cpTwink" to "Твинк",
         "cpRoleHint" to "Нажмите на статус, чтобы сделать аккаунт основным",
@@ -871,9 +915,31 @@ private val Turkmen = SadaStrings(
         "fpAccList" to "FunPay hasaplary",
         "fpAddAcc" to "Hasap goş",
         "fpCurrent" to "Häzir saýlanan",
-        "cpTab" to "Göçür",
-        "cpTitle" to "Lotlary göçürmek",
-        "cpHint" to "Esasy hasabyň lotlaryny twinklere goýup bolýar",
+        "cpTab" to "Lotlar",
+        "lcNoAccounts" to "FunPay goýumynda FunPay hasabyny goşuň",
+        "lcSource" to "Lotly hasap",
+        "lcTargets" to "Göçürmeli ýeri",
+        "lcSearch" to "Lot we oýun boýunça gözleg",
+        "lcRefresh" to "Täzele",
+        "lcDelete" to "Poz",
+        "lcDeleteQ" to "{n} lot pozulsynmy?",
+        "lcDeleteWarn" to "Lotlar {a} hasabyndan pozular. Muny yzyna gaýtaryp bolmaz.",
+        "lcDeleting" to "Pozulýar…",
+        "lcNoTargets" to "Göçürmek üçin başga hasap ýok",
+        "glTitle" to "Bonus gollanmalar",
+        "glHint" to "Katalogdaky her gollanma üçin lot: baglanyşyk töleginden soň iberilýär",
+        "glAccount" to "Hasap",
+        "glSection" to "Lotlar üçin bölüm",
+        "glLoadSections" to "Hasabyň bölümlerini ýükle",
+        "glNoSections" to "Bölüm ýok: iň bolmanda bir lot gerek",
+        "glSearch" to "Gollanma gözle",
+        "glPrice" to "Baha",
+        "glCreate" to "Lot döret",
+        "glCreateQ" to "{n} lot döredilsinmi?",
+        "glCreateHint" to "Gysga we giňişleýin düşündiriş, baglanyşyk tölegden soňky habarda. Bar bolan lotlar ötülýär.",
+        "glPickSection" to "Lotlar üçin bölüm saýlaň",
+        "cpTitle" to "Lotlary dolandyrmak",
+        "cpHint" to "Oýunlary doly ýa-da aýry lotlary saýlaň: başga hasaplara göçüriň ýa-da pozuň",
         "cpMain" to "Esasy",
         "cpTwink" to "Twink",
         "cpRoleHint" to "Esasy etmek üçin ýagdaýa basyň",
@@ -1165,9 +1231,31 @@ private val Turkish = SadaStrings(
         "fpAccList" to "FunPay hesapları",
         "fpAddAcc" to "Hesap ekle",
         "fpCurrent" to "Şu an seçili",
-        "cpTab" to "Kopya",
-        "cpTitle" to "Lot kopyalama",
-        "cpHint" to "Ana hesabın lotlarını yan hesaplara koyabilirsiniz",
+        "cpTab" to "Lotlar",
+        "lcNoAccounts" to "FunPay sekmesinde bir FunPay hesabı ekleyin",
+        "lcSource" to "Lotların hesabı",
+        "lcTargets" to "Kopyalanacak hesaplar",
+        "lcSearch" to "Lot ve oyun ara",
+        "lcRefresh" to "Yenile",
+        "lcDelete" to "Sil",
+        "lcDeleteQ" to "{n} lot silinsin mi?",
+        "lcDeleteWarn" to "Lotlar {a} hesabından silinecek. Bu geri alınamaz.",
+        "lcDeleting" to "Siliniyor…",
+        "lcNoTargets" to "Kopyalamak için başka hesap yok",
+        "glTitle" to "Bonus rehberler",
+        "glHint" to "Katalogdaki her rehber için lot: bağlantı ödemeden sonra gönderilir",
+        "glAccount" to "Hesap",
+        "glSection" to "Lotlar için bölüm",
+        "glLoadSections" to "Hesabın bölümlerini yükle",
+        "glNoSections" to "Bölüm yok: en az bir lot gerekli",
+        "glSearch" to "Rehber ara",
+        "glPrice" to "Fiyat",
+        "glCreate" to "Lot oluştur",
+        "glCreateQ" to "{n} lot oluşturulsun mu?",
+        "glCreateHint" to "Kısa ve ayrıntılı açıklama, bağlantı ödeme sonrası mesajda. Var olan lotlar atlanır.",
+        "glPickSection" to "Lotlar için bölüm seçin",
+        "cpTitle" to "Lot yönetimi",
+        "cpHint" to "Oyunları bütün veya tek tek lotları seçin: diğer hesaplara kopyalayın veya silin",
         "cpMain" to "Ana",
         "cpTwink" to "Twink",
         "cpRoleHint" to "Ana hesap yapmak için duruma dokunun",
@@ -1459,9 +1547,31 @@ private val English = SadaStrings(
         "fpAccList" to "FunPay accounts",
         "fpAddAcc" to "Add account",
         "fpCurrent" to "Selected now",
-        "cpTab" to "Copy",
-        "cpTitle" to "Copy lots",
-        "cpHint" to "Put lots of the main account on your twinks",
+        "cpTab" to "Lots",
+        "lcNoAccounts" to "Add a FunPay account on the FunPay tab",
+        "lcSource" to "Account with the lots",
+        "lcTargets" to "Copy to",
+        "lcSearch" to "Search lots and games",
+        "lcRefresh" to "Refresh",
+        "lcDelete" to "Delete",
+        "lcDeleteQ" to "Delete {n} lot(s)?",
+        "lcDeleteWarn" to "The lots will be deleted from {a}. This cannot be undone.",
+        "lcDeleting" to "Deleting…",
+        "lcNoTargets" to "No other account to copy to",
+        "glTitle" to "Bonus guides",
+        "glHint" to "One lot per catalog guide: the link is sent after payment, titles carry the review bonus mark",
+        "glAccount" to "Account",
+        "glSection" to "Section for the lots",
+        "glLoadSections" to "Load the account's sections",
+        "glNoSections" to "No sections: the account needs at least one lot in that game",
+        "glSearch" to "Search guides",
+        "glPrice" to "Price",
+        "glCreate" to "Create lots",
+        "glCreateQ" to "Create {n} lot(s)?",
+        "glCreateHint" to "Short and detailed description with the review bonus mark, link in the after-payment message. Existing lots are skipped.",
+        "glPickSection" to "Pick a section for the lots",
+        "cpTitle" to "Manage lots",
+        "cpHint" to "Pick whole games or single lots: copy them to other accounts or delete them",
         "cpMain" to "Main",
         "cpTwink" to "Twink",
         "cpRoleHint" to "Tap a status to make that account the main one",

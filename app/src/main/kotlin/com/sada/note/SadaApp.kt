@@ -88,6 +88,7 @@ import com.sada.note.ui.LockScreen
 import com.sada.note.ui.SadaSettingsScreen
 import com.sada.note.ui.SettingsTab
 import com.sada.note.ui.FunPayScreen
+import com.sada.note.ui.GuideLotsScreen
 import com.sada.note.ui.LotCopyScreen
 import com.sada.note.ui.ChatsScreen
 import com.sada.note.ui.ChatScreen
@@ -188,6 +189,7 @@ private sealed interface Route {
     data object Settings : Route
     data object Dictionary : Route
     data object Backup : Route
+    data object Guides : Route
     data class Chat(val id: String, val name: String) : Route
 
     fun encode(): String = when (this) {
@@ -195,6 +197,7 @@ private sealed interface Route {
         Settings -> "settings"
         Dictionary -> "dictionary"
         Backup -> "backup"
+        Guides -> "guides"
         is Chat -> "chat:" + id + "\u0000" + name
     }
 
@@ -203,6 +206,7 @@ private sealed interface Route {
             value.startsWith("edit:") -> Edit(value.removePrefix("edit:").ifEmpty { null })
             value == "dictionary" -> Dictionary
             value == "backup" -> Backup
+            value == "guides" -> Guides
             value.startsWith("chat:") -> value.removePrefix("chat:").split('\u0000', limit = 2).let { Chat(it[0], it.getOrElse(1) { "" }) }
             else -> Settings
         }
@@ -314,6 +318,7 @@ private fun SadaNavigation(showIntro: Boolean) {
                     Route.Settings -> SadaSettingsScreen(onBack = ::pop)
                     Route.Dictionary -> DictionaryScreen(onBack = ::pop)
                     Route.Backup -> BackupPage(onBack = ::pop)
+                    Route.Guides -> GuideLotsScreen(onBack = ::pop)
                     is Route.Chat -> ChatScreen(route.id, route.name, onBack = ::pop, onOpenAccount = { push(Route.Edit(it)) })
                 }
             }
@@ -385,7 +390,7 @@ private fun MainTabs(
                             onOpenChat = { id, name -> onPush(Route.Chat(id, name)) },
                             onConnect = { onTab(2) },
                         )
-                        2 -> FunPayScreen(padding, onOpenSite = onFunPay)
+                        2 -> FunPayScreen(padding, onOpenSite = onFunPay, onOpenGuides = { onPush(Route.Guides) })
                         3 -> LotCopyScreen(listPadding)
                         else -> SettingsTab(
                             padding,

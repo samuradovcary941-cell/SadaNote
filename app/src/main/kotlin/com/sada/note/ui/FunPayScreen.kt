@@ -66,7 +66,7 @@ import kotlinx.coroutines.launch
 
 /** FunPay: sign-in with golden_key, background work, raising lots and Telegram. Chats have their own tab. */
 @Composable
-fun FunPayScreen(contentPadding: PaddingValues, onOpenSite: () -> Unit) {
+fun FunPayScreen(contentPadding: PaddingValues, onOpenSite: () -> Unit, onOpenGuides: () -> Unit) {
     val fp = LocalFunPay.current
     val s = LocalSadaStrings.current
     val c = Cinema.colors
@@ -85,9 +85,10 @@ fun FunPayScreen(contentPadding: PaddingValues, onOpenSite: () -> Unit) {
             ConnectCard(Modifier.entrance(1))
         } else {
             AccountsCard(onOpenSite, Modifier.entrance(1))
-            BackgroundCard(Modifier.entrance(2))
-            RaiseCard(Modifier.entrance(3))
-            TelegramCard(Modifier.entrance(4))
+            GuidesCard(onOpenGuides, Modifier.entrance(2))
+            BackgroundCard(Modifier.entrance(3))
+            RaiseCard(Modifier.entrance(4))
+            TelegramCard(Modifier.entrance(5))
         }
     }
 }
@@ -235,6 +236,23 @@ private fun AccountsCard(onOpenSite: () -> Unit, modifier: Modifier) {
                 fp.removeAccount(acc.id)
             },
         )
+    }
+}
+
+/** Entry to the bonus-guides lot generator. */
+@Composable
+private fun GuidesCard(onOpen: () -> Unit, modifier: Modifier) {
+    val fp = LocalFunPay.current
+    val s = LocalSadaStrings.current
+    val c = Cinema.colors
+    val t = Cinema.type
+    SurfaceCard(modifier) {
+        Text(s.glTitle, style = t.title, color = c.text)
+        Text(s.glHint, style = t.caption, color = c.textSecondary, modifier = Modifier.padding(top = 4.dp))
+        if (fp.accounts.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            AccentButton(s.cpOpen, CinemaIcons.Store, onOpen, Modifier.fillMaxWidth())
+        }
     }
 }
 
