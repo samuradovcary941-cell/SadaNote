@@ -256,6 +256,7 @@ class SadaStrings(private val m: Map<String, Any>) {
     val fpAddAcc: String get() = m.getValue("fpAddAcc") as String
     val fpCurrent: String get() = m.getValue("fpCurrent") as String
     val glNoTarget: String get() = m.getValue("glNoTarget") as String
+    val glFound: String get() = m.getValue("glFound") as String
     val glTitle: String get() = m.getValue("glTitle") as String
     val glHint: String get() = m.getValue("glHint") as String
     val glAccount: String get() = m.getValue("glAccount") as String
@@ -612,6 +613,7 @@ private val Russian = SadaStrings(
         "lcDeleting" to "Удаление…",
         "lcNoTargets" to "Нет других аккаунтов для копирования",
         "glTitle" to "Бонус-гайды",
+        "glFound" to "Подходящих гайдов для этого аккаунта: {n} из {m} (остальным нет раздела, они скрыты)",
         "glNoTarget" to "раздел не выбран",
         "glHint" to "Каждый гайд сам ставится в раздел «Обучение/Гайды» своей игры; если игры нет в аккаунте, идёт в раздел по умолчанию",
         "glAccount" to "Аккаунт",
@@ -929,6 +931,7 @@ private val Turkmen = SadaStrings(
         "lcDeleting" to "Pozulýar…",
         "lcNoTargets" to "Göçürmek üçin başga hasap ýok",
         "glTitle" to "Bonus gollanmalar",
+        "glFound" to "Bu hasap üçin gollanmalar: {n} / {m} (galanlary üçin bölüm ýok, gizlenendir)",
         "glNoTarget" to "bölüm saýlanmady",
         "glHint" to "Her gollanma öz oýnunyň «Öwretmek» bölümine goýulýar; tapylmasa, ýaly bölüme",
         "glAccount" to "Hasap",
@@ -1246,6 +1249,7 @@ private val Turkish = SadaStrings(
         "lcDeleting" to "Siliniyor…",
         "lcNoTargets" to "Kopyalamak için başka hesap yok",
         "glTitle" to "Bonus rehberler",
+        "glFound" to "Bu hesap için uygun rehber: {n} / {m} (diğerleri için bölüm yok, gizlendi)",
         "glNoTarget" to "bölüm seçilmedi",
         "glHint" to "Her rehber kendi oyununun «Eğitim/Rehber» bölümüne konur; bulunamazsa varsayılan bölüme",
         "glAccount" to "Hesap",
@@ -1563,6 +1567,7 @@ private val English = SadaStrings(
         "lcDeleting" to "Deleting…",
         "lcNoTargets" to "No other account to copy to",
         "glTitle" to "Bonus guides",
+        "glFound" to "Guides that fit this account: {n} of {m} (the rest have no section and are hidden)",
         "glNoTarget" to "no section",
         "glHint" to "Each guide goes to the Tutorial/Guide section of its own game; if the game is missing, to the default section",
         "glAccount" to "Account",

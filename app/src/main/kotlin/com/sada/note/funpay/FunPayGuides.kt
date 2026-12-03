@@ -90,7 +90,10 @@ private fun Guide.gameKeys(): List<String> {
  * services") of the guide's game among the account's sections. Null when the game cannot be told.
  */
 fun resolveSection(g: Guide, sections: List<Section>): Section? {
-    for (key in g.gameKeys()) {
+    val low = g.title.lowercase()
+    // Besides the known aliases, any game of the account whose name is written in the title counts.
+    val own = sections.map { it.gameName.lowercase() }.distinct().filter { it.length >= 4 && low.contains(it) }
+    for (key in g.gameKeys() + own) {
         val inGame = sections.filter { val gn = it.gameName.lowercase(); gn.isNotEmpty() && (gn.contains(key) || (gn.length >= 4 && key.contains(gn))) }
         inGame.firstOrNull { GUIDE_SECTION.containsMatchIn(it.name) }?.let { return it }
         inGame.firstOrNull { OTHER_SECTION.containsMatchIn(it.name) }?.let { return it }

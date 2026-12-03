@@ -46,7 +46,6 @@ import com.sada.note.funpay.UnauthorizedException
 import com.sada.note.funpay.fpText
 import com.sada.note.funpay.publishGuides
 import com.sada.note.funpay.resolveSection
-import com.sada.note.funpay.defaultGuideSection
 import com.sada.note.glass.backdropSource
 import com.sada.note.glass.rememberBackdrop
 import com.sada.note.i18n.LocalSadaStrings
@@ -69,7 +68,6 @@ fun GuideLotsScreen(onBack: () -> Unit) {
     val guides = remember { GuideCatalog.load(ctx) }
     var accountId by remember { mutableStateOf(fp.mainId.ifEmpty { fp.activeId }) }
     var sections by remember { mutableStateOf<List<Section>?>(null) }
-    var node by remember { mutableStateOf<Long?>(null) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
@@ -79,17 +77,12 @@ fun GuideLotsScreen(onBack: () -> Unit) {
     var lines by remember { mutableStateOf<List<CopyLine>>(emptyList()) }
     var ask by remember { mutableStateOf(false) }
 
-    val shown = remember(query, guides) {
-        val q = query.trim().lowercase()
-        if (q.isEmpty()) guides else guides.filter { it.title.lowercase().contains(q) || it.n.toString() == q }
-    }
-
     fun loadSections() {
         if (loading || accountId.isEmpty()) return
-        loading = true; error = ""; node = null
+        loading = true; error = ""
         scope.launch {
             runCatching { fp.ready(accountId).mySections() }
-                .onSuccess { sections = it; node = defaultGuideSection(it)?.nodeId; if (it.isEmpty()) error = s.glNoSections }
+                .onSuccess { sections = it; picked = emptySet(); if (it.isEmpty()) error = s.glNoSections }
                 .onFailure { if (it is UnauthorizedException) fp.removeAccount(accountId); error = it.fpText() }
             loading = false
         }
@@ -97,17 +90,22 @@ fun GuideLotsScreen(onBack: () -> Unit) {
 
     fun label(sec: Section?) = sec?.let { listOf(it.gameName, it.name).filter { x -> x.isNotBlank() }.joinToString(" · ") }.orEmpty()
 
-    // Every guide goes to the section of its game (tutorial/guide section); the rest use the default section.
-    val plan = remember(sections, node, guides) {
+    // Every guide goes to the tutorial/guide section of its game by itself. Guides whose game has no
+    // suitable section on the account are not offered at all.
+    val plan = remember(sections, guides) {
         val secs = sections.orEmpty()
-        val def = secs.firstOrNull { it.nodeId == node }
-        guides.associate { it.n to (resolveSection(it, secs) ?: def) }
+        guides.associate { it.n to resolveSection(it, secs) }
+    }
+    val available = remember(plan, guides) { guides.filter { plan[it.n] != null } }
+    val shown = remember(query, available) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) available else available.filter { it.title.lowercase().contains(q) || it.n.toString() == q }
     }
 
     fun run() {
         if (busy) return
         val secs = sections.orEmpty()
-        val chosen = guides.filter { it.n in picked }
+        val chosen = guides.filter { it.n in picked && plan[it.n] != null }
         val groups = chosen.groupBy { plan[it.n]?.nodeId }
         busy = true
         lines = listOf(CopyLine(s.cpCopying, null))
@@ -156,7 +154,7 @@ fun GuideLotsScreen(onBack: () -> Unit) {
                         val on = acc.id == accountId
                         Row(
                             Modifier.padding(vertical = 3.dp).fillMaxWidth()
-                                .bouncyClickable(pressedScale = 0.98f) { if (!busy) { accountId = acc.id; sections = null; node = null } }
+                                .bouncyClickable(pressedScale = 0.98f) { if (!busy) { accountId = acc.id; sections = null; picked = emptySet() } }
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(if (on) c.accent.copy(alpha = 0.14f) else c.surfaceHigh)
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -171,25 +169,10 @@ fun GuideLotsScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(12.dp))
                     AccentButton(if (loading) s.cpLoading else s.glLoadSections, CinemaIcons.Refresh, ::loadSections, Modifier.fillMaxWidth())
                     if (error.isNotEmpty()) Text(error, style = t.label, color = c.danger, modifier = Modifier.padding(top = 10.dp, start = 4.dp))
-                    sections?.takeIf { it.isNotEmpty() }?.let { list ->
-                        Spacer(Modifier.height(12.dp))
-                        Text(s.glSection, style = t.label, color = c.textSecondary, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
-                        list.forEach { sec ->
-                            val on = node == sec.nodeId
-                            Row(
-                                Modifier.padding(vertical = 3.dp).fillMaxWidth()
-                                    .bouncyClickable(pressedScale = 0.98f) { node = sec.nodeId }
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (on) c.accent.copy(alpha = 0.14f) else c.surfaceHigh)
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                PickBox(on, 20)
-                                Spacer(Modifier.width(10.dp))
-                                Text(listOf(sec.gameName, sec.name).filter { it.isNotBlank() }.joinToString(" · "), style = t.caption, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
+                    if (sections != null) Text(
+                        s.glFound.replace("{n}", available.size.toString()).replace("{m}", guides.size.toString()),
+                        style = t.label, color = c.textSecondary, modifier = Modifier.padding(top = 10.dp, start = 4.dp),
+                    )
                     Spacer(Modifier.height(12.dp))
                     SadaField(price, { price = it }, Modifier.fillMaxWidth(), label = s.glPrice, keyboardType = KeyboardType.Decimal)
                 }
