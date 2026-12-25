@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -403,7 +404,7 @@ private fun MainTabs(
             }
         }
 
-        // Add button floating above the glass bar on the accounts tab.
+        // Add button floating above the solid navigation bar on the accounts tab.
         AnimatedVisibility(
             visible = tab == 0,
             enter = scaleIn(spring(dampingRatio = 0.55f, stiffness = 420f)) + fadeIn(),
@@ -423,7 +424,7 @@ private fun MainTabs(
                         haptics.confirm()
                         onPush(Route.Edit(null))
                     }
-                    .clip(CircleShape)
+                    .clip(RoundedCornerShape(20.dp))
                     .background(c.accent),
                 contentAlignment = Alignment.Center,
             ) {

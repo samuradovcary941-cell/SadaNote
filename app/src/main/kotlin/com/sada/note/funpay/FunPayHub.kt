@@ -154,7 +154,7 @@ class FunPayHub(context: Context) {
     suspend fun login(key: String): String {
         val k = key.trim()
         if (k.isEmpty()) throw FunPayException("golden_key пустой")
-        val c = FunPayClient(k)
+        val c = FunPayClient(k, context = ctx)
         val name = c.connect() // throws UnauthorizedException for a bad key
         val id = SecureStore.idOf(k)
         val shown = name.ifBlank { "FunPay" }
@@ -224,7 +224,7 @@ class FunPayHub(context: Context) {
             val k = withContext(Dispatchers.IO) { SecureStore.profiles(ctx).firstOrNull { it.id == id }?.key }
                 ?.takeIf { it.isNotBlank() }
                 ?: throw FunPayException("Сначала введите golden_key")
-            FunPayClient(k).also { clients[id] = it }
+            FunPayClient(k, context = ctx).also { clients[id] = it }
         }
         try {
             if (c.userId == 0L) {

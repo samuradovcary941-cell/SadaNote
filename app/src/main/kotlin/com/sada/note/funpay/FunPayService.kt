@@ -60,14 +60,21 @@ class FunPayService : Service() {
     }
 
     /** State of one FunPay account inside the loop. */
-    private class Worker(val profile: FpProfile) {
-        val client = FunPayClient(profile.key)
+    private class Worker(val profile: FpProfile, context: Context) {
+        val client = FunPayClient(profile.key, context = context)
+        val alerts = SmartAlerts(context, profile)
+        var nextStockAt = 0L
+        var alertLine = ""
         val seen = HashSet<String>()          // "id:text" of notifications already shown
         var firstPoll = true
         var nextRaiseAt = 0L
         var raiseLine = ""
         var chatsError = ""
         var onlineLine = ""
+        var awayLine = ""
+        var reviewLine = ""
+        var nextReviewAt = 0L
+        var nextSalesAt = 0L
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -120,7 +127,7 @@ class FunPayService : Service() {
             val ids = profiles.map { it.id }.toSet()
             workers.keys.retainAll(ids)
             dead.retainAll(ids)
-            for (p in profiles) if (p.id !in dead) workers.getOrPut(p.id) { Worker(p) }
+            for (p in profiles) if (p.id !in dead) workers.getOrPut(p.id) { Worker(p, applicationContext) }
 
             // "Always online" is read every round, so the switch works without restarting the service.
             val online = getSharedPreferences("funpay", Context.MODE_PRIVATE).getBoolean("online", true)
@@ -160,7 +167,20 @@ class FunPayService : Service() {
             val chats = client.fetchChats()
             for (c in chats.filter { it.unread }) {
                 val k = "${c.id}:${c.text}"
-                if (w.seen.add(k) && !w.firstPoll) notifyChat(w, c)
+                if (w.seen.add(k) && !w.firstPoll) {
+                    notifyChat(w, c)
+                    try {
+                        replyWhileAway(w, c)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: UnauthorizedException) {
+                        throw e
+                    } catch (_: Exception) {
+                        w.awayLine = "автоответ: не подтверждён"
+                        w.alerts.publish(SmartAlertKind.Automation, "away_error_${c.id}", "Автоответ не подтверждён",
+                            "Проверьте диалог ${c.name.take(60)}")
+                    }
+                }
             }
             if (w.seen.size > 500) w.seen.clear()
             w.firstPoll = false
@@ -172,6 +192,51 @@ class FunPayService : Service() {
         } catch (e: Exception) {
             w.chatsError = "чаты: " + e.fpText()
         }
+
+        // Dates are synced read-only, independently of auto-replies and auto-raise.
+        if (System.currentTimeMillis() >= w.nextSalesAt) {
+            w.nextSalesAt = System.currentTimeMillis() + 300_000L
+            try {
+                client.syncLotSales()
+                client.lotTimeline?.snapshot()?.let { snapshot ->
+                    w.alerts.sales(snapshot)
+                    w.alerts.reviews(client, snapshot)
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: UnauthorizedException) { throw e }
+            catch (e: Exception) { w.alertLine = "уведомления: " + e.fpText() }
+        }
+
+        // Stock and price snapshots are less frequent than chat and order polling.
+        if (System.currentTimeMillis() >= w.nextStockAt) {
+            w.nextStockAt = System.currentTimeMillis() + 900_000L
+            try {
+                if (w.alerts.on(SmartAlertKind.Stock) || w.alerts.on(SmartAlertKind.Prices))
+                    w.alerts.lots(FunPayLotCopier(client).myLots())
+            } catch (e: CancellationException) { throw e }
+            catch (e: UnauthorizedException) { throw e }
+            catch (e: Exception) { w.alertLine = "остатки: " + e.fpText() }
+            try {
+                val priceStatus = w.alerts.competitor()
+                if (priceStatus.isNotBlank()) w.alertLine = priceStatus
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { w.alertLine = "Цена конкурента недоступна" }
+        }
+
+        // Recent seller reviews: disabled by default, at most a short scan every five minutes.
+        if (ReviewReplies.enabled(this, w.profile.id)) {
+            if (System.currentTimeMillis() >= w.nextReviewAt) {
+                w.nextReviewAt = System.currentTimeMillis() + 300_000L
+                try {
+                    val count = ReviewReplies(this, w.profile.id, client).scan()
+                    w.reviewLine = "отзывы: ответов $count"
+                    if (count > 0) w.alerts.publish(SmartAlertKind.Automation, "review_reply", "Автоответы на отзывы",
+                        "Отправлено ответов: $count")
+                } catch (e: CancellationException) { throw e }
+                catch (e: UnauthorizedException) { throw e }
+                catch (e: Exception) { w.reviewLine = "отзывы: " + e.fpText() }
+            }
+        } else w.reviewLine = ""
 
         // keep the profile online on FunPay
         if (online) {
@@ -214,9 +279,25 @@ class FunPayService : Service() {
         }
     }
 
+    private suspend fun replyWhileAway(w: Worker, chat: ChatItem) {
+        val session = AwayReply.active(this, w.profile.id)
+        if (session == 0L) { w.awayLine = ""; return }
+        val message = AwayReply.message(this, w.profile.id).trim()
+        if (message.isBlank()) return
+        // Only verified incoming human messages. HTML fallback / system messages are skipped.
+        val latest = w.client.fetchHistory(chat.id).lastOrNull() ?: return
+        if (latest.mine || (latest.authorId ?: 0) <= 0L || latest.authorId == w.client.userId) return
+        if (!AwayReply.reserve(this, w.profile.id, chat.id, session)) return
+        if (AwayReply.active(this, w.profile.id) != session) return
+        w.client.sendMessage(chat.id, message)
+        w.awayLine = "автоответ: отправлен"
+        w.alerts.publish(SmartAlertKind.Automation, "away_${chat.id}", "Автоответ отправлен",
+            "Диалог: ${chat.name.take(60)}")
+    }
+
     private fun lineOf(w: Worker): String {
         val name = w.client.username.ifBlank { w.profile.name }.ifBlank { "FunPay" }
-        val bits = listOf(w.onlineLine, w.raiseLine, w.chatsError).filter { it.isNotEmpty() }
+        val bits = listOf(w.onlineLine, w.raiseLine, w.chatsError, w.awayLine, w.reviewLine, w.alertLine).filter { it.isNotEmpty() }
         return if (bits.isEmpty()) "$name: работает" else "$name: " + bits.joinToString(" · ")
     }
 

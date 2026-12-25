@@ -2,6 +2,7 @@ package com.sada.note.ui
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -36,6 +38,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sada.note.data.showDay
+import com.sada.note.data.parseDay
+import java.time.temporal.ChronoUnit
+import com.sada.note.funpay.LotHistory
+import com.sada.note.funpay.LotTimeline
+import com.sada.note.funpay.syncLotSales
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import com.megatransition.core.app.rememberHaptics
 import com.megatransition.core.ui.bouncyClickable
 import com.megatransition.core.ui.entrance
@@ -86,6 +97,12 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
     var lines by remember { mutableStateOf<List<CopyLine>>(emptyList()) }
     var askCopy by remember { mutableStateOf(false) }
     var askDelete by remember { mutableStateOf(false) }
+    var askPrices by remember { mutableStateOf(false) }
+    var timeline by remember { mutableStateOf<LotTimeline?>(null) }
+    var history by remember { mutableStateOf(LotHistory()) }
+    var showHistory by remember { mutableStateOf(false) }
+    var shownSales by remember { mutableStateOf(10) }
+    var historyError by remember { mutableStateOf("") }
 
     val source = fp.accounts.firstOrNull { it.id == sourceId }
     val others = fp.accounts.filter { it.id != sourceId }
@@ -97,7 +114,19 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
         loading = true
         error = ""
         scope.launch {
-            runCatching { FunPayLotCopier(fp.ready(src.id)).myLots() }
+            runCatching {
+                val client = fp.ready(src.id)
+                val found = FunPayLotCopier(client).myLots()
+                timeline = client.lotTimeline
+                history = timeline?.snapshot() ?: LotHistory()
+                try {
+                    client.syncLotSales()
+                    historyError = ""
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) { historyError = "Даты продаж: " + e.fpText() }
+                history = timeline?.snapshot() ?: LotHistory()
+                found
+            }
                 .onSuccess { list ->
                     lots = list
                     loaded = true
@@ -120,7 +149,15 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
     // The list loads by itself when the tab opens and whenever another account is picked.
     LaunchedEffect(sourceId) {
         lots = emptyList(); loaded = false; picked = emptySet(); lines = emptyList(); query = ""
+        timeline = null; history = LotHistory(); showHistory = false; shownSales = 10; historyError = ""
         loadLots()
+    }
+    // Refresh the UI from the background service's local records without additional network calls.
+    LaunchedEffect(timeline) {
+        while (timeline != null) {
+            history = timeline?.snapshot() ?: LotHistory()
+            delay(15_000)
+        }
     }
 
     fun toggleGoods(lot: MyLot) {
@@ -206,14 +243,26 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
     }
 
     val q = query.trim().lowercase()
-    val visible = if (q.isEmpty()) lots else lots.filter { it.title.lowercase().contains(q) || it.game.lowercase().contains(q) }
+    var onlyPicked by remember(sourceId) { mutableStateOf(false) }
+    var order by remember(sourceId) { mutableIntStateOf(0) }
+    val matches = lots.filter { lot ->
+        (!onlyPicked || lot.offerId in picked) && (q.isEmpty() ||
+            listOf(lot.title, lot.game, lot.section, lot.offerId.toString()).any { it.contains(q, true) })
+    }
+    val visible = when (order) {
+        1 -> matches.sortedBy { it.stock ?: Int.MAX_VALUE }
+        2 -> matches.sortedByDescending { history.lots[it.offerId]?.created.orEmpty() }
+        else -> matches
+    }
+    val hiddenCount = picked.size - visible.count { it.offerId in picked }
+    LaunchedEffect(picked.isEmpty()) { if (picked.isEmpty()) onlyPicked = false }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize().statusBarsPadding(),
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp, top = contentPadding.calculateTopPadding(),
-                bottom = contentPadding.calculateBottomPadding() + 40.dp,
+                bottom = contentPadding.calculateBottomPadding() + 138.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -237,7 +286,7 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
                             FilterChip(
                                 acc.name + if (fp.accounts.size > 1) " · " + (if (fp.isMain(acc.id)) s.cpMain else s.cpTwink) else "",
                                 acc.id == sourceId,
-                                { if (!busy) sourceId = acc.id },
+                                { if (!busy && !loading) sourceId = acc.id },
                             )
                         }
                     }
@@ -264,6 +313,27 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
                 }
             }
 
+            if (historyError.isNotBlank() || history.sales.isNotEmpty()) {
+                item(key = "sales_history") {
+                    SurfaceCard(padding = PaddingValues(14.dp)) {
+                        SoftButton("История продаж (${history.sales.count { !it.refunded }})", null,
+                            { showHistory = !showHistory }, Modifier.fillMaxWidth())
+                        if (historyError.isNotBlank()) Text(historyError, color = c.danger, style = t.caption)
+                        if (showHistory) {
+                            history.sales.take(shownSales).forEach { sale ->
+                                Spacer(Modifier.height(12.dp))
+                                Text(sale.title.ifBlank { "Заказ #${sale.orderId}" }, style = t.title.copy(fontSize = 13.sp),
+                                    color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                val label = if (sale.refunded) "Возврат" else if (sale.paidDate.isNotBlank()) "Заказ" else "Обнаружена оплата"
+                                Text("$label: " + showDay(sale.paidDate.ifBlank { sale.observedDate }) +
+                                    " · #" + sale.orderId + (sale.offerId?.let { " · лот #$it" } ?: " · без привязки к лоту"),
+                                    style = t.caption.copy(fontSize = 11.sp), color = c.textSecondary)
+                            }
+                            if (shownSales < history.sales.size) SoftButton("Ещё", null, { shownSales += 10 }, Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            }
             if (lines.isNotEmpty()) {
                 item(key = "result") {
                     SurfaceCard(Modifier.animateContentSize(), padding = PaddingValues(14.dp)) {
@@ -283,6 +353,19 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
                 }
             }
 
+            item(key = "filters") {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip("Все", order == 0 && !onlyPicked, { order = 0; onlyPicked = false; query = "" })
+                    FilterChip("Мало товара", order == 1, { order = 1 })
+                    FilterChip("Сначала новые", order == 2, { order = 2 })
+                    if (picked.isNotEmpty()) FilterChip("Выбрано · ${picked.size}", onlyPicked, {
+                        onlyPicked = !onlyPicked; query = ""
+                    })
+                }
+            }
+            if (matches.isEmpty() && lots.isNotEmpty()) item(key = "no_matches") {
+                EmptyText(s.noneInFilter, Modifier.fillMaxWidth().padding(20.dp))
+            }
             if (visible.isNotEmpty()) {
                 item(key = "pickbar") {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -303,7 +386,7 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
                     val ids = glots.map { it.offerId }
                     val all = ids.all { it in picked }
                     val count = ids.count { it in picked }
-                    val isOpen = game in openGames || q.isNotEmpty()
+                    val isOpen = game in openGames || q.isNotEmpty() || onlyPicked
                     Row(
                         Modifier
                             .animateContentSize()
@@ -336,7 +419,7 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
                         }
                     }
                 }
-                if (game in openGames || q.isNotEmpty()) items(glots, key = { it.offerId }) { lot ->
+                if (game in openGames || q.isNotEmpty() || onlyPicked) items(glots, key = { it.offerId }) { lot ->
                     val on = lot.offerId in picked
                     val open = expanded == lot.offerId
                     Column(
@@ -345,6 +428,7 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(18.dp))
                             .background(c.surface)
+                            .border(1.dp, if (on) c.accent.copy(alpha = 0.6f) else c.divider, RoundedCornerShape(18.dp))
                             .padding(14.dp),
                     ) {
                         Row(
@@ -360,9 +444,27 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
                             Column(Modifier.weight(1f)) {
                                 Text(lot.title.ifBlank { "#${lot.offerId}" }, style = t.title.copy(fontSize = t.body.fontSize), color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    listOf(lot.price, lot.section).filter { it.isNotBlank() }.joinToString(" · "),
+                                    listOfNotNull(lot.price, lot.section, lot.stock?.let { "Остаток: $it" }).filter { it.isNotBlank() }.joinToString(" · "),
                                     style = t.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
+                                val dates = history.lots[lot.offerId]
+                                val sale = history.lastSale(lot.offerId)
+                                val created = when {
+                                    !dates?.created.isNullOrBlank() -> "Создан: " + showDay(dates!!.created)
+                                    !dates?.firstSeen.isNullOrBlank() -> "Обнаружен: " + showDay(dates!!.firstSeen)
+                                    else -> "Создание: неизвестно"
+                                }
+                                val sold = when {
+                                    sale == null -> "Продажа: —"
+                                    sale.paidDate.isNotBlank() -> "Последний заказ: " + showDay(sale.paidDate)
+                                    else -> "Оплата обнаружена: " + showDay(sale.observedDate)
+                                }
+                                val startDay = parseDay(dates?.created.orEmpty())
+                                val endDay = parseDay(sale?.paidDate.orEmpty())
+                                val elapsed = if (startDay != null && endDay != null && !endDay.isBefore(startDay))
+                                    " · " + ChronoUnit.DAYS.between(startDay, endDay) + " дн." else ""
+                                Text("$created · $sold$elapsed", style = t.caption.copy(fontSize = 11.sp, lineHeight = 15.sp),
+                                    color = c.textSecondary, modifier = Modifier.padding(top = 5.dp))
                             }
                         }
                         if (on) {
@@ -411,42 +513,34 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
 
         // Action bar: appears as soon as something is ticked.
         if (picked.isNotEmpty() && source != null) {
-            Row(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = GlassNavBarClearance),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (busy) {
-                    SoftButton(s.cpCopying, null, {}, Modifier.fillMaxWidth())
+            SurfaceCard(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                .padding(horizontal = 12.dp).padding(bottom = GlassNavBarClearance), padding = PaddingValues(10.dp)) {
+                if (busy || loading) {
+                    Text("Обработка…", style = t.label, color = c.textSecondary)
+                } else if (hiddenCount > 0) {
+                    Text("Скрыто фильтром: $hiddenCount из ${picked.size}", style = t.label, color = c.text)
+                    Spacer(Modifier.height(8.dp))
+                    SoftButton("Показать выбранные", null, { query = ""; onlyPicked = true }, Modifier.fillMaxWidth())
                 } else {
-                    AccentButton(
-                        s.cpCopy + " (${picked.size})",
-                        CinemaIcons.Upload,
-                        {
-                            when {
-                                others.isEmpty() -> lines = listOf(CopyLine(s.lcNoTargets, false))
-                                chosen.isEmpty() -> lines = listOf(CopyLine(s.cpPickTwink, false))
-                                else -> askCopy = true
-                            }
-                        },
-                        Modifier.weight(1f),
-                    )
-                    SoftButton(
-                        s.lcDelete,
-                        CinemaIcons.Trash,
-                        { askDelete = true },
-                        tint = c.danger,
-                        background = c.danger.copy(alpha = 0.14f),
-                    )
+                    AccentButton("Изменить цены · ${picked.size}", null, { askPrices = true }, Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (others.isNotEmpty()) SoftButton(s.cpCopy, null, {
+                            if (chosen.isEmpty()) lines = listOf(CopyLine(s.cpPickTwink, false)) else askCopy = true
+                        }, Modifier.weight(1f))
+                        IconCircle(CinemaIcons.Trash, s.lcDelete, { askDelete = true }, tint = c.danger)
+                        IconCircle(CinemaIcons.Close, s.cpNone, { picked = emptySet() })
+                    }
                 }
             }
         }
     }
 
+    if (askPrices && source != null) {
+        BulkPriceDialog(source.id, source.name, lots.filter { it.offerId in picked },
+            onClose = { askPrices = false },
+            onApplied = { askPrices = false; loadLots() })
+    }
     if (askCopy) {
         ConfirmDialog(
             title = s.cpCopyQ.replace("{n}", picked.size.toString()).replace("{m}", chosen.size.toString()),

@@ -162,6 +162,12 @@ class FunPayPublisher(private val client: FunPayClient) {
                 throw FunPayException(problems.ifBlank { t2.take(200) })
             }
 
+            // Only an explicit returned offer ID proves which new lot was created.
+            val createdId = json.optLong("offer_id").takeIf { it > 0 }
+                ?: offerIdFromUrl(json.optString("url"))
+            if (createdId != null && (payload["offer_id"].isNullOrBlank() || payload["offer_id"] == "0"))
+                client.lotTimeline?.recordLot(createdId, com.sada.note.data.today())
+
             PublishReport(
                 dryRun = false, fields = fields.values.toList(), payload = shown,
                 missing = emptyList(), notInForm = notInForm,

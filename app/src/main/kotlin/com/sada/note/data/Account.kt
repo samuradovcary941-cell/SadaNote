@@ -71,6 +71,8 @@ data class Account(
     val wpn: String = "",
     val kc: String = "",
     val car: String = "",
+    val dCreated: String = "",
+    val dListed: String = "",
 ) {
     fun has(link: Link): Boolean = when (link) {
         Link.Phone -> phone
@@ -115,6 +117,8 @@ data class Account(
         put("dBuy", dBuy)
         put("dWait", dWait)
         put("dSold", dSold)
+        if (dCreated.isNotEmpty()) put("dCreated", dCreated)
+        if (dListed.isNotEmpty()) put("dListed", dListed)
         if (wd > 0) put("wd", wd)
         if (dot.isNotEmpty()) put("dot", dot)
         put("sp", JSONArray().apply { sp.forEach { put(JSONObject().put("t", it)) } })
@@ -173,6 +177,8 @@ data class Account(
             wpn = o.str("wpn"),
             kc = o.str("kc"),
             car = o.str("car"),
+            dCreated = o.str("dCreated"),
+            dListed = o.str("dListed"),
         )
 
         /** optString turns JSON null into "null"; this does not. */

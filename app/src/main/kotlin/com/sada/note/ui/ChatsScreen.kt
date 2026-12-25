@@ -1,6 +1,7 @@
 package com.sada.note.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,9 @@ fun ChatsScreen(contentPadding: PaddingValues, onOpenChat: (String, String) -> U
     val c = Cinema.colors
     val t = Cinema.type
     val scope = rememberCoroutineScope()
+
+    var unreadOnly by remember(fp.activeId) { mutableStateOf(false) }
+    var search by remember(fp.activeId) { mutableStateOf("") }
 
     LaunchedEffect(fp.connected, fp.activeId) {
         while (fp.connected) {
@@ -170,7 +174,21 @@ fun ChatsScreen(contentPadding: PaddingValues, onOpenChat: (String, String) -> U
         } else if (list.isEmpty() && fp.chatsError.isEmpty()) {
             item(key = "empty") { EmptyText(s.fpNoChats, Modifier.fillMaxWidth().padding(40.dp)) }
         } else {
-            items(list, key = { it.id }) { chat ->
+            val filtered = list.filter { chat ->
+                (!unreadOnly || chat.unread) && (search.isBlank() || chat.name.contains(search.trim(), true) ||
+                    chat.text.contains(search.trim(), true))
+            }.sortedByDescending { it.unread }
+            item(key = "inbox_filters") {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SadaField(search, { search = it }, placeholder = "Имя или последнее сообщение")
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip("Все · ${list.size}", !unreadOnly, { unreadOnly = false })
+                        FilterChip("Непрочитанные · ${fp.unread}", unreadOnly, { unreadOnly = true })
+                    }
+                }
+            }
+            if (filtered.isEmpty()) item(key = "empty_search") { EmptyText(s.noneInFilter, Modifier.padding(20.dp)) }
+            items(filtered, key = { it.id }) { chat ->
                 ChatListRow(chat, Modifier.animateItem().padding(horizontal = 16.dp)) { onOpenChat(chat.id, chat.name) }
             }
         }
@@ -197,6 +215,7 @@ private fun ChatListRow(chat: ChatItem, modifier: Modifier, onClick: () -> Unit)
             }
             .clip(RoundedCornerShape(18.dp))
             .background(c.surface)
+            .border(1.dp, if (chat.unread) c.accent.copy(alpha = 0.55f) else c.divider, RoundedCornerShape(18.dp))
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -204,14 +223,14 @@ private fun ChatListRow(chat: ChatItem, modifier: Modifier, onClick: () -> Unit)
         Box(
             Modifier
                 .size(46.dp)
-                .clip(CircleShape)
-                .background(if (chat.unread) c.accent else c.surfaceHigh),
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (chat.unread) c.accent.copy(alpha = 0.15f) else c.surfaceHigh),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 name.take(1).uppercase(),
                 style = t.title,
-                color = if (chat.unread) c.onAccent else c.textSecondary,
+                color = if (chat.unread) c.accent else c.textSecondary,
             )
         }
         Spacer(Modifier.width(12.dp))

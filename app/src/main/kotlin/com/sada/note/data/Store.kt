@@ -113,11 +113,28 @@ class Store private constructor(private val file: File) {
         val existing = accounts.firstOrNull { it.id == account.id }
         if (existing != null) {
             // An editor that saved a new account once keeps num = 0; keep the given number.
-            saved = if (account.num == 0) account.copy(num = existing.num) else account
+            val normalized = if (account.num == 0) account.copy(num = existing.num) else account
+            saved = normalized.copy(
+                dCreated = existing.dCreated.ifBlank { normalized.dCreated },
+                dListed = normalized.dListed.ifBlank {
+                    when {
+                        normalized.status == Status.Wait -> ""
+                        existing.dListed.isNotBlank() -> existing.dListed
+                        normalized.status == Status.Listed && existing.status != Status.Listed -> today()
+                        else -> ""
+                    }
+                },
+                dSold = if (normalized.status == Status.Sold && existing.status != Status.Sold)
+                    normalized.dSold.ifBlank { today() } else normalized.dSold,
+            )
             accounts = accounts.map { if (it.id == account.id) saved else it }
         } else {
             counter += 1
-            saved = account.copy(num = counter)
+            saved = account.copy(num = counter,
+                dCreated = account.dCreated.ifBlank { today() },
+                dListed = if (account.status == Status.Listed) account.dListed.ifBlank { today() } else account.dListed,
+                dSold = if (account.status == Status.Sold) account.dSold.ifBlank { today() } else account.dSold,
+            )
             accounts = listOf(saved) + accounts
         }
         persist()

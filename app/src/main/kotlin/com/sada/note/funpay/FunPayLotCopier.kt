@@ -18,7 +18,7 @@ import org.jsoup.Jsoup
 
 /** One of the seller's own lots as listed on its section page. */
 /** [game] is the category (e.g. "PUBG Mobile"), [section] the lot section inside it. */
-data class MyLot(val offerId: Long, val nodeId: Long, val section: String, val title: String, val price: String, val game: String = "")
+data class MyLot(val offerId: Long, val nodeId: Long, val section: String, val title: String, val price: String, val game: String = "", val stock: Int? = null)
 
 /** A lot read from its edit form: everything needed to publish the same lot on another account. */
 class LotSource(
@@ -71,11 +71,13 @@ class FunPayLotCopier(private val client: FunPayClient) {
                     val offer = OFFER_RE.find(a.attr("href"))?.groupValues?.get(1)?.toLongOrNull()
                         ?: a.attr("data-offer").toLongOrNull()
                         ?: continue
+                    client.lotTimeline?.recordLot(offer, explicitCreatedDate(a))
                     out += MyLot(
                         offer, sec.nodeId, section,
                         a.selectFirst(".tc-desc-text")?.text()?.trim().orEmpty(),
                         a.selectFirst(".tc-price")?.text()?.trim().orEmpty(),
                         sec.gameName,
+                        a.selectFirst(".tc-amount")?.text()?.replace(Regex("\\s+"), "")?.toIntOrNull(),
                     )
                 }
             }
@@ -99,6 +101,7 @@ class FunPayLotCopier(private val client: FunPayClient) {
                 }
             val pub = FunPayPublisher(client)
             val fields = pub.parseForm(form)
+            client.lotTimeline?.recordLot(offerId, explicitCreatedDate(form))
             fun v(name: String) = fields[name]?.value.orEmpty()
 
             val node = v("node_id").toLongOrNull() ?: throw FunPayException("В форме лота нет раздела (node_id)")

@@ -87,8 +87,9 @@ fun SurfaceCard(
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(Cinema.colors.surface)
+            .border(1.dp, Cinema.colors.divider, RoundedCornerShape(18.dp))
             .padding(padding),
         content = content,
     )
@@ -109,13 +110,13 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun FilterChip(label: String?, selected: Boolean, onClick: () -> Unit, icon: ImageVector? = null, dot: Color? = null) {
     val c = Cinema.colors
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier
             .bouncyClickable(pressedScale = 0.92f, onClick = onClick)
             .clip(shape)
-            .background(if (selected) c.accent.copy(alpha = 0.18f) else c.surfaceHigh)
-            .border(1.dp, if (selected) c.accent.copy(alpha = 0.7f) else Color.Transparent, shape)
+            .background(if (selected) c.accent.copy(alpha = 0.14f) else c.surface)
+            .border(1.dp, if (selected) c.accent else c.divider, shape)
             .padding(horizontal = if (label == null) 10.dp else 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -166,6 +167,7 @@ fun SoftButton(
             .bouncyClickable(pressedScale = 0.95f, onClick = onClick)
             .clip(RoundedCornerShape(14.dp))
             .background(background)
+            .border(1.dp, Cinema.colors.divider, RoundedCornerShape(14.dp))
             .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -239,7 +241,7 @@ fun SadaField(
                     .heightIn(min = 50.dp)
                     .clip(shape)
                     .background(c.surfaceHigh)
-                    .border(1.dp, if (error) c.danger else Color.Transparent, shape),
+                    .border(1.dp, if (error) c.danger else c.divider, shape),
                 decorationBox = { inner ->
                     Box(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
                         if (value.isEmpty() && placeholder.isNotEmpty()) {

@@ -2,6 +2,7 @@ package com.sada.note.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,8 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -63,9 +62,6 @@ import com.megatransition.core.app.rememberHaptics
 import com.megatransition.core.ui.bouncyClickable
 import com.megatransition.core.ui.entrance
 import kotlinx.coroutines.delay
-
-/** Brand ink from the logo, used for the summary "ticket". */
-private val Ink = Color(0xFF142038)
 
 fun linkIcon(link: Link) = when (link) {
     Link.Phone -> CinemaIcons.Phone
@@ -122,8 +118,18 @@ fun AccountsScreen(
                     .padding(horizontal = 20.dp)
                     .entrance(0),
             ) {
-                Text("Sada Note", style = Cinema.type.display.copy(fontSize = 30.sp), color = c.text, maxLines = 1)
-                Text(s.tagline, style = Cinema.type.caption, color = c.textSecondary, maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(c.accent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("S", style = Cinema.type.title, color = c.onAccent)
+                    }
+                    Spacer(Modifier.width(9.dp))
+                    Text("Sada Note", style = Cinema.type.title, color = c.textSecondary)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(s.tabAccounts, style = Cinema.type.display, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         item(key = "summary") { SummaryCard(onFunPay, Modifier.padding(horizontal = 16.dp).entrance(1)) }
@@ -251,78 +257,70 @@ private fun SummaryCard(onFunPay: () -> Unit, modifier: Modifier = Modifier) {
     val sold = accounts.filter { it.status == Status.Sold }
     val stock = accounts.filter { it.status != Status.Sold }
     val profit = sold.sumOf { m.profit(it) }
-    val muted = Color(0xFFAAB6CC)
+    val muted = Color(0xFFCCD8F8)
+    val heroShape = RoundedCornerShape(22.dp)
 
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .drawBehind {
-                drawRect(Brush.linearGradient(listOf(Ink, Color(0xFF0B1222)), start = Offset.Zero, end = Offset(size.width, size.height)))
-                drawCircle(
-                    Brush.radialGradient(listOf(c.accent.copy(alpha = 0.42f), Color.Transparent), center = Offset(size.width * 0.95f, 0f), radius = size.width * 0.6f),
-                    radius = size.width * 0.6f,
-                    center = Offset(size.width * 0.95f, 0f),
-                )
-                drawCircle(
-                    Brush.radialGradient(listOf(c.sold.copy(alpha = 0.22f), Color.Transparent), center = Offset(0f, size.height), radius = size.width * 0.5f),
-                    radius = size.width * 0.5f,
-                    center = Offset(0f, size.height),
-                )
-            }
-            .padding(18.dp),
-    ) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            Stat(stock.size.toString(), s.stock, "${money(stock.sumOf { it.cost })} TMT", Modifier.weight(1f), muted)
-            Divider()
-            Stat(sold.size.toString(), s.soldN, null, Modifier.weight(1f), muted)
-            Divider()
-            Stat("${money(profit)} $", s.profit, null, Modifier.weight(1.25f), muted, valueColor = if (profit < 0) Color(0xFFFF8A80) else Color.White)
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // The numbers behind the profit; they are changed in Settings.
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            Modifier.fillMaxWidth().clip(heroShape)
+                .background(Brush.linearGradient(listOf(Color(0xFF203C8F), Color(0xFF152653))))
+                .padding(20.dp),
+        ) {
+            Text(s.profit, style = t.label, color = muted)
+            Spacer(Modifier.height(5.dp))
             Text(
-                "1 $ = ${money(m.rate)} TMT\n${s.fee}: ${money(m.fee)} % + ${money(m.fix)} $",
-                style = t.caption,
-                color = muted,
-                modifier = Modifier.weight(1f),
+                "${money(profit)} $",
+                style = t.display.copy(fontSize = 36.sp, lineHeight = 42.sp),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (profit < 0) Color(0xFFFFB5AD) else Color.White,
             )
-            Spacer(Modifier.width(10.dp))
-            Row(
-                Modifier
-                    .bouncyClickable(pressedScale = 0.93f, onClick = onFunPay)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(c.accent)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(CinemaIcons.External, s.funpayHint, tint = c.onAccent, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("FunPay", style = t.button.copy(fontSize = 14.sp), color = c.onAccent)
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("1 $ = ${money(m.rate)} TMT\n${s.fee}: ${money(m.fee)} % + ${money(m.fix)} $",
+                    style = t.caption, color = muted, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                Row(
+                    Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.15f))
+                        .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                        .bouncyClickable(pressedScale = 0.94f, onClick = onFunPay)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(CinemaIcons.External, s.funpayHint, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text("FunPay", style = t.button.copy(fontSize = 13.sp), color = Color.White)
+                }
             }
+        }
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DashboardMetric(s.stock, stock.size.toString(), "${money(stock.sumOf { it.cost })} TMT",
+                CinemaIcons.Gamepad, c.accent, Modifier.weight(1f).fillMaxHeight())
+            DashboardMetric(s.soldN, sold.size.toString(), null,
+                CinemaIcons.Check, c.sold, Modifier.weight(1f).fillMaxHeight())
         }
     }
 }
 
 @Composable
-private fun Divider() {
-    Box(
-        Modifier
-            .padding(horizontal = 10.dp)
-            .width(1.dp)
-            .fillMaxHeight()
-            .background(Color.White.copy(alpha = 0.16f)),
-    )
-}
-
-@Composable
-private fun Stat(value: String, label: String, extra: String?, modifier: Modifier, muted: Color, valueColor: Color = Color.White) {
+private fun DashboardMetric(label: String, value: String, detail: String?,
+    icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, modifier: Modifier) {
+    val c = Cinema.colors
     val t = Cinema.type
-    Column(modifier) {
-        Text(value, style = t.headline.copy(fontSize = 24.sp, lineHeight = 28.sp), color = valueColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(label, style = t.caption, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (extra != null) Text(extra, style = t.caption.copy(fontWeight = FontWeight.Bold), color = Cinema.colors.accent, maxLines = 1)
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier.clip(shape).background(c.surface).border(1.dp, c.divider, shape).padding(15.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = t.caption, color = c.textSecondary, modifier = Modifier.weight(1f),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.width(5.dp))
+            Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(tint.copy(alpha = 0.13f)),
+                contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = tint, modifier = Modifier.size(17.dp))
+            }
+        }
+        Text(value, style = t.headline, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (detail != null) Text(detail, style = t.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -341,11 +339,9 @@ fun AccountCard(account: Account, onClick: () -> Unit, modifier: Modifier = Modi
     val color = if (ready) c.accent else statusColor(account.status)
     val profit = store.money.profit(account)
     // Extra info (date, days left) uses the short status name so it fits on one line.
-    val extra = account.status == Status.Sold && account.dSold.isNotEmpty() ||
-        account.status == Status.Wait && !ready && account.hasTimer
+    val extra = account.status == Status.Wait && !ready && account.hasTimer
     val statusText = buildString {
         append(if (ready) s.ready else if (extra) s.chip(account.status) else s.status(account.status))
-        if (account.status == Status.Sold && account.dSold.isNotEmpty()) append(" · " + showDay(account.dSold))
         if (account.status == Status.Wait && !ready && account.hasTimer) {
             append(" · " + s.wLeft.replace("{n}", account.daysLeft(store.waitDays).toString()))
         }
@@ -376,13 +372,15 @@ fun AccountCard(account: Account, onClick: () -> Unit, modifier: Modifier = Modi
                 onClick()
             }
             .clip(RoundedCornerShape(18.dp))
-            .background(c.surface),
+            .background(c.surface)
+            .border(1.dp, c.divider, RoundedCornerShape(18.dp))
+            .padding(8.dp),
     ) {
-        AccountArt(account, Modifier.width(84.dp).fillMaxHeight()) {
+        AccountArt(account, Modifier.width(68.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp))) {
             Box(
                 Modifier
                     .align(Alignment.CenterEnd)
-                    .width(5.dp)
+                    .width(3.dp)
                     .fillMaxHeight()
                     .background(color),
             )
@@ -390,7 +388,7 @@ fun AccountCard(account: Account, onClick: () -> Unit, modifier: Modifier = Modi
         Column(
             Modifier
                 .weight(1f)
-                .padding(horizontal = 12.dp, vertical = 11.dp),
+                .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         ) {
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
@@ -401,7 +399,11 @@ fun AccountCard(account: Account, onClick: () -> Unit, modifier: Modifier = Modi
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(statusText, style = t.label, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(4.dp))
+                    Text(statusText, style = t.label.copy(fontSize = 11.sp), color = color,
+                        modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(color.copy(alpha = 0.13f))
+                            .padding(horizontal = 6.dp, vertical = 3.dp),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.width(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -419,10 +421,19 @@ fun AccountCard(account: Account, onClick: () -> Unit, modifier: Modifier = Modi
                     }
                 }
             }
+            val dateLabels = buildList {
+                if (account.dCreated.isNotBlank()) add("Добавлен: " + showDay(account.dCreated))
+                if (account.dListed.isNotBlank()) add("Выставлен: " + showDay(account.dListed))
+                if (account.status == Status.Sold && account.dSold.isNotBlank()) add("Продан: " + showDay(account.dSold))
+            }
+            if (dateLabels.isNotEmpty()) {
+                Text(dateLabels.joinToString(" · "), style = t.caption.copy(fontSize = 11.sp, lineHeight = 15.sp),
+                    color = c.textSecondary, modifier = Modifier.padding(top = 5.dp))
+            }
             Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
             Row(verticalAlignment = Alignment.Bottom) {
                 Price(s.buy, "${money(account.cost)} TMT")
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(10.dp))
                 Price(s.sell, "${money(account.price)} $")
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End) {

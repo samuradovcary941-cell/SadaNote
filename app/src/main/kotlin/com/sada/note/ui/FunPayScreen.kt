@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
@@ -85,10 +86,22 @@ fun FunPayScreen(contentPadding: PaddingValues, onOpenSite: () -> Unit, onOpenGu
             ConnectCard(Modifier.entrance(1))
         } else {
             AccountsCard(onOpenSite, Modifier.entrance(1))
-            GuidesCard(onOpenGuides, Modifier.entrance(2))
-            BackgroundCard(Modifier.entrance(3))
-            RaiseCard(Modifier.entrance(4))
-            TelegramCard(Modifier.entrance(5))
+            var panel by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Управление", "Уведомления", "Автоответы", "Telegram").forEachIndexed { i, name ->
+                    FilterChip(name, panel == i, { panel = i })
+                }
+            }
+            when (panel) {
+                0 -> {
+                    BackgroundCard(Modifier.entrance(2))
+                    RaiseCard(Modifier.entrance(3))
+                    GuidesCard(onOpenGuides, Modifier.entrance(4))
+                }
+                1 -> SmartAlertsCard(fp.activeId)
+                2 -> AwayReplyCard(fp.activeId)
+                else -> TelegramCard(Modifier.entrance(2))
+            }
         }
     }
 }
