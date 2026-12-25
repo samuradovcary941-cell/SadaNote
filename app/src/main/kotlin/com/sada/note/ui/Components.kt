@@ -81,7 +81,7 @@ fun statusColor(status: Status): Color {
 @Composable
 fun SurfaceCard(
     modifier: Modifier = Modifier,
-    padding: PaddingValues = PaddingValues(18.dp),
+    padding: PaddingValues = PaddingValues(13.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -117,7 +117,7 @@ fun FilterChip(label: String?, selected: Boolean, onClick: () -> Unit, icon: Ima
             .clip(shape)
             .background(if (selected) c.accent.copy(alpha = 0.14f) else c.surface)
             .border(1.dp, if (selected) c.accent else c.divider, shape)
-            .padding(horizontal = if (label == null) 10.dp else 14.dp, vertical = 9.dp),
+            .padding(horizontal = if (label == null) 10.dp else 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (dot != null) {
@@ -140,7 +140,7 @@ fun AccentButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier
             .bouncyClickable(pressedScale = 0.95f, onClick = onClick)
             .clip(RoundedCornerShape(14.dp))
             .background(c.accent)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -168,7 +168,7 @@ fun SoftButton(
             .clip(RoundedCornerShape(14.dp))
             .background(background)
             .border(1.dp, Cinema.colors.divider, RoundedCornerShape(14.dp))
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {

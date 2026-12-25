@@ -48,6 +48,7 @@ class FunPayHub(context: Context) {
     var mainId by mutableStateOf(loadMain())
         private set
 
+    init { prefs.edit().putString("active",activeId).apply() }
     val main: FpAccount? get() = accounts.firstOrNull { it.id == mainId }
 
     /** Accounts that are not the main one. */
@@ -140,6 +141,7 @@ class FunPayHub(context: Context) {
             .onSuccess {
                 if (id == activeId) {
                     chats = it
+                    runCatching { com.sada.note.ChatWidget.publish(ctx,id,chats.orEmpty().count { it.unread }) }
                     chatsError = ""
                 }
             }
@@ -173,6 +175,7 @@ class FunPayHub(context: Context) {
         if (id == activeId || accounts.none { it.id == id }) return
         activeId = id
         prefs.edit().putString("active", id).apply()
+        runCatching { com.sada.note.ChatWidget.draw(ctx) }
         chats = null
         chatsError = ""
         raiseUntil = loadUntil(id)
@@ -192,6 +195,7 @@ class FunPayHub(context: Context) {
         if (activeId == id) {
             activeId = rest.firstOrNull()?.id.orEmpty()
             prefs.edit().putString("active", activeId).apply()
+        runCatching { com.sada.note.ChatWidget.draw(ctx) }
             chats = null
             chatsError = ""
             raiseUntil = loadUntil(activeId)

@@ -1,4 +1,6 @@
 package com.sada.note.ui
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -173,6 +175,8 @@ fun ChatScreen(chatId: String, chatName: String, onBack: () -> Unit, onOpenAccou
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconCircle(CinemaIcons.Back, core.back, onBack, size = 44.dp)
             Spacer(Modifier.width(12.dp))
+            BuyerAvatar(chatName.ifBlank { chatId }, fp.chats?.find { it.id==chatId }?.avatar.orEmpty(),true)
+            Spacer(Modifier.width(9.dp))
             Text(chatName.ifBlank { chatId }, style = t.section, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (fp.botReady) {
                 IconCircle(CinemaIcons.Send, s.fpToTg, {
@@ -198,7 +202,7 @@ fun ChatScreen(chatId: String, chatName: String, onBack: () -> Unit, onOpenAccou
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     items(list.size) { i -> Bubble(list[i], showAuthor = !list[i].mine && (i == 0 || list[i - 1].author != list[i].author)) }
                 }
@@ -212,8 +216,9 @@ fun ChatScreen(chatId: String, chatName: String, onBack: () -> Unit, onOpenAccou
         val linkedAccount = store.links[chatId]?.let(store::account)
         val incoming = messages?.lastOrNull()?.takeIf { !it.mine && it.text.isNotBlank() && (it.authorId ?: 0L) > 0L }
         if (incoming != null && text.isBlank() && !sending) {
-            val ideas = remember(incoming.text) { replyIdeas(incoming.text) }
-            Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+            val raw=remember(profile){ ctx.getSharedPreferences("ideas",0).getString(profile,"[]")!! }
+            val ideas = remember(incoming.text,raw,chatName) { suggestions(raw,incoming.text,chatName) }
+            Column(Modifier.padding(horizontal = 10.dp).fillMaxWidth().animateContentSize().heightIn(max=124.dp).verticalScroll(rememberScrollState())
                 .clip(RoundedCornerShape(18.dp)).background(c.accent.copy(alpha = 0.10f))
                 .padding(horizontal = 14.dp, vertical = 10.dp)) {
                 Text("Варианты ответа", style = t.label, color = c.accent)
@@ -222,7 +227,7 @@ fun ChatScreen(chatId: String, chatName: String, onBack: () -> Unit, onOpenAccou
                         modifier = Modifier.fillMaxWidth().bouncyClickable(pressedScale = 0.98f) {
                             text = idea
                             note = ""
-                        }.padding(vertical = 9.dp))
+                        }.padding(vertical = 6.dp))
                 }
             }
         }
@@ -290,13 +295,13 @@ private fun Bubble(m: Msg, showAuthor: Boolean) {
                         bottomEnd = if (m.mine) 4.dp else 16.dp,
                     ),
                 )
-                .background(if (m.mine) c.accent else c.surface)
+                .background(if (m.mine) c.accent.copy(alpha=.21f) else c.surfaceHigh)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             if (showAuthor && m.author.isNotEmpty()) {
                 Text(m.author, style = Cinema.type.label.copy(fontSize = 12.sp), color = c.accent)
             }
-            Text(m.text, style = Cinema.type.body.copy(fontSize = 15.sp), color = if (m.mine) c.onAccent else c.text)
+            Text(m.text, style = Cinema.type.body.copy(fontSize = 15.sp), color = c.text)
         }
     }
 }
@@ -359,7 +364,7 @@ private fun LinkedAccount(chatId: String, onOpenAccount: (String) -> Unit, modif
                 Text(account.name(s.acc), style = t.title.copy(fontSize = 15.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(s.status(account.status), style = t.caption, color = statusColor(account.status), maxLines = 1)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (account.status == Status.Wait) MiniAction(s.qList, null, primary = false) { setStatus(Status.Listed) }
                 if (account.status != Status.Sold) MiniAction(s.qSold, null, primary = true) { setStatus(Status.Sold) }
                 MiniAction(s.chChange, null, primary = false) { picking = true }
@@ -436,7 +441,7 @@ private fun ProductCard(chatId: String, cx: ChatContext?, error: String, modifie
             .background(c.surface)
             .animateContentSize()
             .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
             Modifier

@@ -79,7 +79,7 @@ fun ChatsScreen(contentPadding: PaddingValues, onOpenChat: (String, String) -> U
             .fillMaxSize()
             .statusBarsPadding(),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         item(key = "title") {
             Row(
@@ -199,7 +199,7 @@ fun ChatsScreen(contentPadding: PaddingValues, onOpenChat: (String, String) -> U
             }
             if (filtered.isEmpty()) item(key = "empty_search") { EmptyText(s.noneInFilter, Modifier.padding(20.dp)) }
             items(filtered, key = { it.id }) { chat ->
-                ChatListRow(chat, Modifier.animateItem().padding(horizontal = 16.dp)) { onOpenChat(chat.id, chat.name) }
+                ChatListRow(chat, Modifier.animateItem()) { onOpenChat(chat.id, chat.name) }
             }
         }
     }
@@ -223,26 +223,11 @@ private fun ChatListRow(chat: ChatItem, modifier: Modifier, onClick: () -> Unit)
                 haptics.tick()
                 onClick()
             }
-            .clip(RoundedCornerShape(18.dp))
-            .background(c.surface)
-            .border(1.dp, if (chat.unread) c.accent.copy(alpha = 0.55f) else c.divider, RoundedCornerShape(18.dp))
-            .padding(14.dp),
+            .background(if(chat.unread) c.accent.copy(alpha=.065f) else c.background)
+            .padding(horizontal=14.dp, vertical=9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Initial in a circle; accent when there is something unread.
-        Box(
-            Modifier
-                .size(46.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (chat.unread) c.accent.copy(alpha = 0.15f) else c.surfaceHigh),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                name.take(1).uppercase(),
-                style = t.title,
-                color = if (chat.unread) c.accent else c.textSecondary,
-            )
-        }
+        BuyerAvatar(name,chat.avatar)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -261,7 +246,7 @@ private fun ChatListRow(chat: ChatItem, modifier: Modifier, onClick: () -> Unit)
             }
             Text(
                 chat.text,
-                style = t.caption.copy(fontSize = 13.sp),
+                style = t.caption.copy(fontSize = 14.sp),
                 color = if (chat.unread) c.text else c.textSecondary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

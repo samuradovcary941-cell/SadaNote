@@ -1,0 +1,5 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/chat_panel" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="12dp" android:background="@drawable/sada_panel">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#7FE6FA" android:textSize="13sp" android:textStyle="bold" android:text="FUNPAY   /   ЧАТЫ    ↗"/>
+<TextView android:id="@+id/chat_count" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="18sp" android:textStyle="bold" android:textColor="#FFFFFF" android:text="Открыть чаты"/>
+<TextView android:id="@+id/chat_sync" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="#CCD8EF" android:text="Нажмите для обновления"/>
+</LinearLayout>

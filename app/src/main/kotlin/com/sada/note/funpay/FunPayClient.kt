@@ -40,7 +40,7 @@ fun Throwable.fpText(): String = when (this) {
 
 data class Section(val nodeId: Long, val gameId: Long, val gameName: String, val name: String)
 data class Msg(val author: String, val text: String, val mine: Boolean, val authorId: Long? = null)
-data class ChatItem(val id: String, val name: String, val text: String, val unread: Boolean)
+data class ChatItem(val id: String, val name: String, val text: String, val unread: Boolean, val avatar: String = "")
 data class RaiseResult(
     val raised: List<String>,
     val waiting: List<Pair<String, Long>>,   // (категория, секунд до следующего поднятия)
@@ -156,7 +156,16 @@ class FunPayClient(
                 id = it.attr("data-id"),
                 name = it.selectFirst(".media-user-name")?.text()?.trim().orEmpty(),
                 text = it.selectFirst(".contact-item-message")?.text()?.trim().orEmpty(),
-                unread = it.hasClass("unread")
+                unread = it.hasClass("unread"),
+                avatar = (it.selectFirst(".avatar-photo, .avatar, [style*=background-image]")?.attr("style")
+                    ?.substringAfter("url(", "")?.substringBefore(")")?.trim(' ', '\'', '"').orEmpty()
+                    .ifBlank { it.selectFirst("img[src]")?.attr("src").orEmpty() }).let { src ->
+                        when {
+                            src.startsWith("//") -> "https:$src"
+                            src.startsWith("/") -> "https://funpay.com$src"
+                            else -> src
+                        }
+                    }
             )
         }
 

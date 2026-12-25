@@ -266,7 +266,7 @@ private fun SummaryCard(onFunPay: () -> Unit, modifier: Modifier = Modifier) {
                 .background(Brush.linearGradient(listOf(Color(0xFF203C8F), Color(0xFF152653))))
                 .padding(20.dp),
         ) {
-            Text(s.profit, style = t.label, color = muted)
+            Text(s.profit + " · за всё время", style = t.label, color = muted)
             Spacer(Modifier.height(5.dp))
             Text(
                 "${money(profit)} $",
@@ -274,7 +274,8 @@ private fun SummaryCard(onFunPay: () -> Unit, modifier: Modifier = Modifier) {
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = if (profit < 0) Color(0xFFFFB5AD) else Color.White,
             )
-            Spacer(Modifier.height(14.dp))
+            SalesWeek(sold)
+            Spacer(Modifier.height(9.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("1 $ = ${money(m.rate)} TMT\n${s.fee}: ${money(m.fee)} % + ${money(m.fix)} $",
                     style = t.caption, color = muted, modifier = Modifier.weight(1f))

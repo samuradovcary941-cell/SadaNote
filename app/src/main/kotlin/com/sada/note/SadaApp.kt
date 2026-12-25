@@ -257,7 +257,7 @@ private fun SadaNavigation(showIntro: Boolean) {
         ChatOpen.pending.value = null
         if (target.profileId.isNotEmpty()) fpHub.switchTo(target.profileId)
         tab = 1
-        push(Route.Chat(target.chatId, target.chatName))
+        if(target.chatId.isEmpty()){ stack.clear(); fpHub.refreshChats() } else push(Route.Chat(target.chatId, target.chatName))
     }
 
     MegaBackHandler(

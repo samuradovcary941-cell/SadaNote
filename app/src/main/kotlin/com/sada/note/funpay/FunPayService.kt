@@ -165,6 +165,7 @@ class FunPayService : Service() {
         // chats
         try {
             val chats = client.fetchChats()
+            runCatching { com.sada.note.ChatWidget.publish(this,w.profile.id,chats.count { it.unread }) }
             for (c in chats.filter { it.unread }) {
                 val k = "${c.id}:${c.text}"
                 if (w.seen.add(k) && !w.firstPoll) {

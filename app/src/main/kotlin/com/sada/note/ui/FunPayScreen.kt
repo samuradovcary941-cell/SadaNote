@@ -79,7 +79,7 @@ fun FunPayScreen(contentPadding: PaddingValues, onOpenSite: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(contentPadding)
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         Text("FunPay", style = t.headline, color = c.text, modifier = Modifier.padding(start = 4.dp).entrance(0))
         if (!fp.connected) {
@@ -98,7 +98,7 @@ fun FunPayScreen(contentPadding: PaddingValues, onOpenSite: () -> Unit) {
                     RaiseCard(Modifier.entrance(3))
                 }
                 1 -> SmartAlertsCard(fp.activeId)
-                2 -> AwayReplyCard(fp.activeId)
+                2 -> { ReplyEditor(fp.activeId); AwayReplyCard(fp.activeId) }
                 else -> TelegramCard(Modifier.entrance(2))
             }
         }
@@ -411,17 +411,17 @@ private fun RaiseTimers() {
         val left = ((until - now) / 1000).coerceAtLeast(0)
         Row(
             Modifier
-                .padding(top = 6.dp)
+                .padding(top = 2.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(c.surfaceHigh)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 9.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(name, style = t.body, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(name, style = t.label, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Text(
                 if (left == 0L) s.rtReady else "%d:%02d:%02d".format(left / 3600, left / 60 % 60, left % 60),
-                style = t.title.copy(fontSize = 16.sp),
+                style = t.title.copy(fontSize = 14.sp),
                 color = if (left == 0L) c.sold else c.accent,
             )
         }

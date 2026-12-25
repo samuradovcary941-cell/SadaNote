@@ -59,6 +59,10 @@
             </intent-filter>
         </receiver>
 
+        <receiver android:name=".ChatWidget" android:exported="false" android:label="Sada Note · Чаты FunPay">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/sada_chats"/>
+        </receiver>
         <service
             android:name=".funpay.FunPayService"
             android:exported="false"
