@@ -67,7 +67,7 @@ import kotlinx.coroutines.launch
 
 /** FunPay: sign-in with golden_key, background work, raising lots and Telegram. Chats have their own tab. */
 @Composable
-fun FunPayScreen(contentPadding: PaddingValues, onOpenSite: () -> Unit, onOpenGuides: () -> Unit) {
+fun FunPayScreen(contentPadding: PaddingValues, onOpenSite: () -> Unit) {
     val fp = LocalFunPay.current
     val s = LocalSadaStrings.current
     val c = Cinema.colors
@@ -96,7 +96,6 @@ fun FunPayScreen(contentPadding: PaddingValues, onOpenSite: () -> Unit, onOpenGu
                 0 -> {
                     BackgroundCard(Modifier.entrance(2))
                     RaiseCard(Modifier.entrance(3))
-                    GuidesCard(onOpenGuides, Modifier.entrance(4))
                 }
                 1 -> SmartAlertsCard(fp.activeId)
                 2 -> AwayReplyCard(fp.activeId)
@@ -249,23 +248,6 @@ private fun AccountsCard(onOpenSite: () -> Unit, modifier: Modifier) {
                 fp.removeAccount(acc.id)
             },
         )
-    }
-}
-
-/** Entry to the bonus-guides lot generator. */
-@Composable
-private fun GuidesCard(onOpen: () -> Unit, modifier: Modifier) {
-    val fp = LocalFunPay.current
-    val s = LocalSadaStrings.current
-    val c = Cinema.colors
-    val t = Cinema.type
-    SurfaceCard(modifier) {
-        Text(s.glTitle, style = t.title, color = c.text)
-        Text(s.glHint, style = t.caption, color = c.textSecondary, modifier = Modifier.padding(top = 4.dp))
-        if (fp.accounts.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            AccentButton(s.cpOpen, CinemaIcons.Store, onOpen, Modifier.fillMaxWidth())
-        }
     }
 }
 
