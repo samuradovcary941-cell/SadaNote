@@ -25,6 +25,7 @@ class BulkPrices(private val client: FunPayClient) {
         if (code != 200) throw FunPayException("offerEdit: HTTP $code")
         val doc = Jsoup.parse(html)
         val f = doc.selectFirst("form.form-offer-editor")
+            ?: doc.select("form").firstOrNull { it.selectFirst("[name=offer_id]") != null && it.selectFirst("[name=price]") != null }
             ?: throw FunPayException("Не найдена форма лота")
         val fields = FunPayPublisher(client).parseForm(f)
         if (fields["offer_id"]?.value?.toLongOrNull() != lot.offerId ||

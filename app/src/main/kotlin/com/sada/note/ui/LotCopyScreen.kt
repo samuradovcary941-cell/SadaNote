@@ -97,6 +97,7 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
     var lines by remember { mutableStateOf<List<CopyLine>>(emptyList()) }
     var askCopy by remember { mutableStateOf(false) }
     var askDelete by remember { mutableStateOf(false) }
+    var chooseGame by remember(sourceId) { mutableStateOf(false) }
     var askPrices by remember { mutableStateOf(false) }
     var timeline by remember { mutableStateOf<LotTimeline?>(null) }
     var history by remember { mutableStateOf(LotHistory()) }
@@ -278,6 +279,21 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
                 return@LazyColumn
             }
 
+            item(key = "prices") {
+                Column {
+                    AccentButton(when {
+                        loading -> "Изменить цены · загрузка…"
+                        busy -> "Идёт обработка лотов…"
+                        else -> "Изменить цены по игре"
+                    }, null, {
+                        if (!busy && !loading) {
+                            if (lots.isEmpty()) loadLots() else chooseGame = true
+                        }
+                    }, Modifier.fillMaxWidth())
+                    Text(source.name + " · " + if (lots.isEmpty()) "Сначала загрузите лоты" else "Вся игра или раздел · ± USD / %",
+                        style=t.caption, color=c.textSecondary, modifier=Modifier.padding(top=4.dp))
+                }
+            }
             item(key = "accounts") {
                 SurfaceCard(Modifier.animateContentSize(), padding = PaddingValues(14.dp)) {
                     Text(s.lcSource, style = t.label, color = c.textSecondary, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
@@ -536,6 +552,11 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
         }
     }
 
+    if (chooseGame && source != null) {
+        BulkPriceDialog(source.id, source.name, lots, byGame=true,
+            onClose = { chooseGame=false },
+            onApplied = { chooseGame=false; loadLots() })
+    }
     if (askPrices && source != null) {
         BulkPriceDialog(source.id, source.name, lots.filter { it.offerId in picked },
             onClose = { askPrices = false },

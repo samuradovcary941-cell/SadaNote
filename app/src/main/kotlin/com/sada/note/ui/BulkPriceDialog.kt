@@ -17,8 +17,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun BulkPriceDialog(accountId: String, accountName: String, lots: List<MyLot>,
+internal fun BulkPriceDialog(accountId: String, accountName: String, allLots: List<MyLot>, byGame:Boolean = false,
                              onClose: () -> Unit, onApplied: () -> Unit) {
+    fun MyLot.gameLabel() = game.ifBlank { section.ifBlank { "Раздел #$nodeId" } }
+    fun MyLot.sectionLabel() = "$section · #$nodeId"
+    val games=allLots.map { it.gameLabel() }.distinct().sorted()
+    var game by remember(accountId) { mutableStateOf(games.singleOrNull().orEmpty()) }
+    val every="Все разделы"
+    var section by remember(game) { mutableStateOf(every) }
+    val group=allLots.filter { it.gameLabel()==game }
+    val lots=(if(!byGame) allLots else group.filter { section==every || it.sectionLabel()==section }).distinctBy { it.offerId }
     val fp = LocalFunPay.current
     val scope = rememberCoroutineScope()
     var delta by remember { mutableStateOf("-5") }
@@ -36,7 +44,7 @@ internal fun BulkPriceDialog(accountId: String, accountName: String, lots: List<
     LaunchedEffect(prepared, finished) { scroll.scrollTo(0) }
 
     fun prepare() {
-        if (busy) return
+        if (busy || lots.isEmpty()) return
         processed = 0; stop = false
         val amount = priceNumber(delta)
         if (amount == null || amount.signum() == 0) {
@@ -89,6 +97,8 @@ internal fun BulkPriceDialog(accountId: String, accountName: String, lots: List<
     AlertDialog(
         onDismissRequest = { if (!busy) { if (finished) onApplied() else onClose() } },
         containerColor = Cinema.colors.surface,
+        titleContentColor = Cinema.colors.text,
+        textContentColor = Cinema.colors.text,
         title = { Text(when {
             finished -> "Сохранено $saved из ${preview.size}"
             busy -> (if (prepared) "Сохранение" else "Проверка") + " · $processed / " + (if (prepared) preview.size else lots.size)
@@ -99,6 +109,13 @@ internal fun BulkPriceDialog(accountId: String, accountName: String, lots: List<
             Column(Modifier.heightIn(max = 450.dp).verticalScroll(scroll),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("$accountName · лотов: ${lots.size}")
+                if (byGame) {
+                    if (!prepared && !busy && !finished) {
+                        SelectField("Игра",game,games,{game=it; lines=emptyList()})
+                        if (game.isNotEmpty()) SelectField("Раздел",section,
+                            listOf(every)+group.map { it.sectionLabel() }.distinct().sorted(),{section=it;lines=emptyList()})
+                    } else Text("$game · $section")
+                }
                 if (!prepared && !busy && !finished) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("-10", "-5", "+5", "+10").forEach { value ->
@@ -129,7 +146,7 @@ internal fun BulkPriceDialog(accountId: String, accountName: String, lots: List<
                 when {
                     finished -> TextButton(onClick = onApplied) { Text("Готово") }
                     prepared && preview.isNotEmpty() -> TextButton(onClick = ::apply) { Text("Подтвердить") }
-                    !prepared -> TextButton(onClick = ::prepare) { Text("Предпросмотр") }
+                    !prepared -> TextButton(onClick = ::prepare, enabled=lots.isNotEmpty()) { Text("Предпросмотр") }
                 }
             }
         },

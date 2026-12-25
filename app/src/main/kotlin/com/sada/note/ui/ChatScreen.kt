@@ -1,4 +1,6 @@
 package com.sada.note.ui
+import kotlinx.coroutines.sync.withLock
+import com.sada.note.funpay.AwayReply
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 
@@ -116,6 +118,7 @@ fun ChatScreen(chatId: String, chatName: String, onBack: () -> Unit, onOpenAccou
         runCatching { fp.ready().fetchHistory(chatId) }
             .onSuccess {
                 error = ""
+                if (it.any { m -> m.mine }) AwayReply.markHandled(ctx,profile,chatId)
                 if (it != messages) messages = it
                 it.lastOrNull()?.let { m ->
                     if (m.mine || (m.authorId ?: 0L) > 0L)
@@ -148,7 +151,12 @@ fun ChatScreen(chatId: String, chatName: String, onBack: () -> Unit, onOpenAccou
         if (msg.isEmpty() || sending) return
         sending = true
         scope.launch {
-            runCatching { fp.ready().sendMessage(chatId, msg) }
+            runCatching {
+                AwayReply.gate(profile,chatId).withLock {
+                    fp.ready(profile).sendMessage(chatId, msg)
+                    AwayReply.markHandled(ctx,profile,chatId)
+                }
+            }
                 .onSuccess {
                     haptics.confirm()
                     com.sada.note.funpay.Waiting.update(ctx, profile, chatId, false)

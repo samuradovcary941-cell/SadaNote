@@ -19,10 +19,20 @@ internal object AwayReply {
         } else if (!enabled) edit.remove("session_$profile")
         edit.apply()
     }
+    // Serialize manual and automatic sends across the UI and background clients.
+    private val gates = Array(64) { kotlinx.coroutines.sync.Mutex() }
+    fun gate(profile:String,chat:String) = gates[(profile.hashCode() xor chat.hashCode()) and 63]
+    private fun marker(profile:String,chat:String) = "manual_${profile}_$chat"
+    fun handled(ctx:Context,profile:String,chat:String) =
+        prefs(ctx).getBoolean(marker(profile,chat),false)
+    fun markHandled(ctx:Context,profile:String,chat:String) {
+        if (!handled(ctx,profile,chat)) prefs(ctx).edit().putBoolean(marker(profile,chat),true).apply()
+    }
+
     /** Persist before sending, so a crash or ambiguous network result never retries blindly. */
     @Synchronized
     fun reserve(ctx: Context, profile: String, chat: String, session: Long): Boolean {
-        if (session == 0L || active(ctx, profile) != session) return false
+        if (session == 0L || active(ctx, profile) != session || handled(ctx,profile,chat)) return false
         val digest = MessageDigest.getInstance("SHA-256").digest(chat.toByteArray())
             .joinToString("") { "%02x".format(it) }
         val key = "sent_${profile}_$digest"

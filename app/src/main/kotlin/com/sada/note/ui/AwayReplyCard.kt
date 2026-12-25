@@ -25,7 +25,7 @@ internal fun AwayReplyCard(profileId: String) {
     var reviewText by remember(profileId) { mutableStateOf(ReviewReplies.text(ctx, profileId)) }
     SurfaceCard {
         Text("Автоответчик", style = t.title, color = c.text)
-        SwitchRow(null, "Меня нет на месте", "Один ответ на новый диалог за период отсутствия", enabled) {
+        SwitchRow(null, "Меня нет на месте", "Только новым покупателям. Если вы уже писали в чат, автоответ в нём отключается.", enabled) {
             if (enabled) {
                 AwayReply.save(ctx, profileId, false, text.ifBlank { AwayReply.DEFAULT })
                 enabled = false

@@ -1,4 +1,5 @@
 package com.sada.note.funpay
+import kotlinx.coroutines.sync.withLock
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -310,12 +311,25 @@ class FunPayService : Service() {
     }
 
     private suspend fun replyWhileAway(w: Worker, chat: ChatItem) {
+        if (AwayReply.active(this,w.profile.id)==0L) { w.awayLine=""; return }
+        if (AwayReply.handled(this,w.profile.id,chat.id)) return
+        AwayReply.gate(w.profile.id,chat.id).withLock {
+            if (!AwayReply.handled(this,w.profile.id,chat.id)) checkAndReply(w,chat)
+        }
+    }
+
+    private suspend fun checkAndReply(w:Worker,chat:ChatItem) {
         val session = AwayReply.active(this, w.profile.id)
         if (session == 0L) { w.awayLine = ""; return }
         val message = AwayReply.message(this, w.profile.id).trim()
         if (message.isBlank()) return
         // Only verified incoming human messages. HTML fallback / system messages are skipped.
-        val latest = w.client.fetchHistory(chat.id).lastOrNull() ?: return
+        val history = w.client.fetchHistory(chat.id)
+        if (history.any { it.mine || (w.client.userId>0L && it.authorId==w.client.userId) }) {
+            AwayReply.markHandled(this,w.profile.id,chat.id)
+            return
+        }
+        val latest = history.lastOrNull() ?: return
         if (latest.mine || (latest.authorId ?: 0) <= 0L || latest.authorId == w.client.userId) return
         if (!AwayReply.reserve(this, w.profile.id, chat.id, session)) return
         if (AwayReply.active(this, w.profile.id) != session) return
