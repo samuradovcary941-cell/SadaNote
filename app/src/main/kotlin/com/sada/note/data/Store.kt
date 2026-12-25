@@ -233,9 +233,10 @@ class Store private constructor(private val file: File) {
     }
 
     private fun load() {
-        if (!file.exists()) return
+        val o = listOf(file, File(file.path + ".previous")).firstNotNullOfOrNull { source ->
+            runCatching { JSONObject(source.readText()).takeIf { it.optJSONArray("accounts") != null } }.getOrNull()
+        } ?: return
         runCatching {
-            val o = JSONObject(file.readText())
             val arr = o.optJSONArray("accounts") ?: JSONArray()
             accounts = (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.let(Account::fromJson) }
             val d = Money()
@@ -286,11 +287,20 @@ class Store private constructor(private val file: File) {
         writer.execute {
             runCatching {
                 val tmp = File(file.parentFile, file.name + ".tmp")
-                tmp.writeText(text)
-                if (!tmp.renameTo(file)) {
-                    file.writeText(text)
-                    tmp.delete()
+                tmp.outputStream().use { out ->
+                    out.write(text.toByteArray())
+                    out.fd.sync()
                 }
+                if (file.exists()) {
+                    val old = file.readText()
+                    val previous = File(file.path + ".previous")
+                    if (runCatching { JSONObject(old).optJSONArray("accounts") != null }.getOrDefault(false)) {
+                        val stage = File(file.path + ".stage")
+                        stage.writeText(old)
+                        check(stage.renameTo(previous))
+                    }
+                }
+                check(tmp.renameTo(file))
             }
         }
     }

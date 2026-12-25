@@ -84,6 +84,8 @@ fun ChatScreen(chatId: String, chatName: String, onBack: () -> Unit, onOpenAccou
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val listState = rememberLazyListState()
+    val ctx = LocalContext.current
+    val profile = fp.activeId
     var messages by remember(chatId) { mutableStateOf<List<Msg>?>(null) }
     var error by remember(chatId) { mutableStateOf("") }
     var text by remember(chatId) { mutableStateOf("") }
@@ -113,6 +115,10 @@ fun ChatScreen(chatId: String, chatName: String, onBack: () -> Unit, onOpenAccou
             .onSuccess {
                 error = ""
                 if (it != messages) messages = it
+                it.lastOrNull()?.let { m ->
+                    if (m.mine || (m.authorId ?: 0L) > 0L)
+                        com.sada.note.funpay.Waiting.update(ctx, profile, chatId, !m.mine)
+                }
             }
             .onFailure { e ->
                 if (e is UnauthorizedException) fp.logout()
@@ -143,7 +149,8 @@ fun ChatScreen(chatId: String, chatName: String, onBack: () -> Unit, onOpenAccou
             runCatching { fp.ready().sendMessage(chatId, msg) }
                 .onSuccess {
                     haptics.confirm()
-                    text = ""
+                    com.sada.note.funpay.Waiting.update(ctx, profile, chatId, false)
+                    if (text.trim() == msg) text = ""
                     load()
                 }
                 .onFailure { e ->
@@ -203,6 +210,22 @@ fun ChatScreen(chatId: String, chatName: String, onBack: () -> Unit, onOpenAccou
 
         // Quick replies: login details of the linked account first, then the ready answers.
         val linkedAccount = store.links[chatId]?.let(store::account)
+        val incoming = messages?.lastOrNull()?.takeIf { !it.mine && it.text.isNotBlank() && (it.authorId ?: 0L) > 0L }
+        if (incoming != null && text.isBlank() && !sending) {
+            val ideas = remember(incoming.text) { replyIdeas(incoming.text) }
+            Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp)).background(c.accent.copy(alpha = 0.10f))
+                .padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Text("Варианты ответа", style = t.label, color = c.accent)
+                ideas.forEach { idea ->
+                    Text(idea, style = t.body, color = c.text,
+                        modifier = Modifier.fillMaxWidth().bouncyClickable(pressedScale = 0.98f) {
+                            text = idea
+                            note = ""
+                        }.padding(vertical = 9.dp))
+                }
+            }
+        }
         val quick = buildList<Pair<String, String>> {
             linkedAccount?.takeIf { it.mailLogin.isNotBlank() }?.let {
                 add(s.chCreds to "Данные для входа:\nПочта: ${it.mailLogin}\nПароль: ${it.mailPass}")

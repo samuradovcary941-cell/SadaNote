@@ -22,7 +22,7 @@ import com.megatransition.core.i18n.LocalAppLanguage
 
 /** Accent choices. The first is the new cobalt dashboard palette. */
 val CinemaAccents = listOf(
-    Color(0xFF315DDA), // Cobalt (default)
+    Color(0xFF4054CF), // Cobalt (default)
     Color(0xFF117FCE), // Signal blue
     Color(0xFFE5484D), // Premiere red
     Color(0xFFF5A524), // Marquee amber
@@ -69,20 +69,20 @@ data class CinemaColors(
 )
 
 fun cinemaColors(dark: Boolean, accent: Color): CinemaColors = if (dark) {
-    val effectiveAccent = if (accent == CinemaAccents.first()) Color(0xFF91A9FF) else accent.lighten(0.10f)
+    val effectiveAccent = if (accent == CinemaAccents.first()) Color(0xFFADBAFF) else accent.lighten(0.10f)
     CinemaColors(
         isDark = true,
-        background = Color(0xFF0C111C),
-        surface = Color(0xFF151E2D),
-        surfaceHigh = Color(0xFF202C40),
+        background = Color(0xFF0B0E19),
+        surface = Color(0xFF161B2B),
+        surfaceHigh = Color(0xFF222B42),
         text = Color(0xFFF2F5FC),
         textSecondary = Color(0xFFB2BFD3),
         textTertiary = Color(0xFF8797B0),
         accent = effectiveAccent,
         onAccent = onAccentFor(effectiveAccent),
-        divider = Color(0xFF31415A),
-        glassTint = Color(0xFF151E2D).copy(alpha = 0.38f),
-        glassTintSolid = Color(0xFF151E2D).copy(alpha = 0.94f),
+        divider = Color(0xFF333D56),
+        glassTint = Color(0xFF161B2B).copy(alpha = 0.38f),
+        glassTintSolid = Color(0xFF161B2B).copy(alpha = 0.94f),
         glassPill = Color.White.copy(alpha = 0.09f),
         rimHighlight = 0.42f,
         rimBase = 0.10f,
@@ -98,9 +98,9 @@ fun cinemaColors(dark: Boolean, accent: Color): CinemaColors = if (dark) {
 } else {
     CinemaColors(
         isDark = false,
-        background = Color(0xFFF0F3FA),
+        background = Color(0xFFF4F5FC),
         surface = Color.White,
-        surfaceHigh = Color(0xFFE7EDF8),
+        surfaceHigh = Color(0xFFEAEFFC),
         text = Color(0xFF132038),
         textSecondary = Color(0xFF4D5E78),
         textTertiary = Color(0xFF72839D),
@@ -117,7 +117,7 @@ fun cinemaColors(dark: Boolean, accent: Color): CinemaColors = if (dark) {
         onGlass = Color(0xFF132038),
         shadow = 0.22f,
         wait = Color(0xFF926310),
-        listed = Color(0xFF315DDA),
+        listed = Color(0xFF4054CF),
         sold = Color(0xFF147A55),
         danger = Color(0xFFD2352B),
     )

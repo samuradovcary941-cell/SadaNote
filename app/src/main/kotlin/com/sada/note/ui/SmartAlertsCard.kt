@@ -36,6 +36,7 @@ internal fun SmartAlertsCard(profile: String) {
         Spacer(Modifier.height(6.dp))
         SmartAlertKind.entries.forEach { kind ->
             val hint = when (kind) {
+                SmartAlertKind.WaitingReply -> "Одно напоминание до вашего ответа"
                 SmartAlertKind.Orders -> "Новые оплаченные заказы и возвраты"
                 SmartAlertKind.Reviews -> "Новые и изменённые отзывы: все оценки"
                 SmartAlertKind.Stock -> "Когда остаток снизился до порога или нуля"
@@ -49,6 +50,19 @@ internal fun SmartAlertsCard(profile: String) {
             }
         }
         Spacer(Modifier.height(8.dp))
+        if (toggles[SmartAlertKind.WaitingReply] == true) {
+            var mins by remember(profile) { mutableStateOf(com.sada.note.funpay.Waiting.minutes(ctx,profile)) }
+            Text("Напомнить через", style = t.label, color = c.textSecondary)
+            androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                listOf(5,10,30).forEach { n ->
+                    FilterChip("$n мин", mins == n, {
+                        mins = n
+                        com.sada.note.funpay.Waiting.setMinutes(ctx,profile,n)
+                    })
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
         SadaField(threshold, { threshold = it.filter(Char::isDigit).take(4); note = "" },
             label = "Порог остатка", keyboardType = KeyboardType.Number)
         Spacer(Modifier.height(8.dp))

@@ -180,6 +180,16 @@ fun ChatsScreen(contentPadding: PaddingValues, onOpenChat: (String, String) -> U
             }.sortedByDescending { it.unread }
             item(key = "inbox_filters") {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            listOf(c.accent.copy(alpha = 0.20f), c.surfaceHigh)))
+                        .padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(fp.username.ifBlank { "FunPay" }, color = c.textSecondary, style = t.label)
+                            Text(if (fp.unread == 0) "Всё прочитано" else "Непрочитанные", color = c.text, style = t.title)
+                        }
+                        Text(fp.unread.toString(), color = c.accent, style = t.headline.copy(fontSize = 30.sp))
+                    }
                     SadaField(search, { search = it }, placeholder = "Имя или последнее сообщение")
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip("Все · ${list.size}", !unreadOnly, { unreadOnly = false })

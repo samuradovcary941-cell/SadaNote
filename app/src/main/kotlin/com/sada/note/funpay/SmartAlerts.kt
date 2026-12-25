@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit
 import java.security.MessageDigest
 
 internal enum class SmartAlertKind(val title: String, val channel: String, val importance: Int) {
+    WaitingReply("Покупатель ждёт ответа", "fp_waiting", NotificationManager.IMPORTANCE_DEFAULT),
     Orders("Заказы и возвраты", "fp_smart_orders", NotificationManager.IMPORTANCE_HIGH),
     Reviews("Новые отзывы", "fp_smart_reviews", NotificationManager.IMPORTANCE_DEFAULT),
     Stock("Мало товара", "fp_smart_stock", NotificationManager.IMPORTANCE_DEFAULT),

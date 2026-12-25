@@ -182,6 +182,35 @@ class FunPayService : Service() {
                     }
                 }
             }
+            if (w.alerts.on(SmartAlertKind.WaitingReply)) {
+                val profile = w.profile.id
+                for (chat in chats) {
+                    if (chat.unread) Waiting.update(this, profile, chat.id, true)
+                }
+                val candidate = chats.firstOrNull { Waiting.due(this, profile, it.id) > 0L }
+                if (candidate != null) {
+                    val id = candidate.id
+                    val last = client.fetchHistory(id).lastOrNull()
+                    val age = Waiting.due(this, profile, id)
+                    if (last != null && last.mine) Waiting.update(this, profile, id, false)
+                    else if (last != null && (last.authorId ?: 0L) > 0L && last.authorId != client.userId && age > 0L) {
+                        val kind = SmartAlertKind.WaitingReply
+                        val manager = getSystemService(android.app.NotificationManager::class.java)
+                        manager.createNotificationChannel(android.app.NotificationChannel(kind.channel, kind.title, kind.importance))
+                        if (manager.areNotificationsEnabled()) {
+                            val reminder = NotificationCompat.Builder(this,kind.channel)
+                                .setSmallIcon(com.sada.note.R.drawable.ic_notification)
+                                .setContentTitle("Без ответа · $age мин")
+                                .setContentText(w.profile.name + " · " + candidate.name)
+                                .setContentIntent(chatIntent(w,candidate,("waiting_$profile$id").hashCode()))
+                                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                                .setAutoCancel(true).build()
+                            manager.notify("waiting_$profile",id.hashCode(),reminder)
+                            Waiting.alerted(this, profile, id)
+                        }
+                    } else if (age > 0L) Waiting.alerted(this, profile, id)
+                }
+            }
             if (w.seen.size > 500) w.seen.clear()
             w.firstPoll = false
             w.chatsError = ""
@@ -290,6 +319,7 @@ class FunPayService : Service() {
         if (!AwayReply.reserve(this, w.profile.id, chat.id, session)) return
         if (AwayReply.active(this, w.profile.id) != session) return
         w.client.sendMessage(chat.id, message)
+        Waiting.update(this, w.profile.id, chat.id, false)
         w.awayLine = "автоответ: отправлен"
         w.alerts.publish(SmartAlertKind.Automation, "away_${chat.id}", "Автоответ отправлен",
             "Диалог: ${chat.name.take(60)}")
