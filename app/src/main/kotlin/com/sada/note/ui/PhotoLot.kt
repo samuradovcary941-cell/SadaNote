@@ -17,9 +17,8 @@ import com.sada.note.funpay.SecureStore
 import kotlinx.coroutines.*
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.MediaType.Companion.toMediaType
-import okio.BufferedSink
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -28,6 +27,9 @@ import java.util.concurrent.TimeUnit
 @Composable
 internal fun GeminiSettings() {
     val ctx = LocalContext.current
+    val scope=rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf(false) }
     var key by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(SecureStore.gemini(ctx).isNotBlank()) }
@@ -35,8 +37,10 @@ internal fun GeminiSettings() {
         Head("Лоты по фото · Gemini")
         Small(if(saved) "Ключ сохранён на устройстве" else "Для распознавания нужен ключ Google AI Studio")
         Spacer(Modifier.height(8.dp))
-        if(editing) {
-            SadaField(key,{ key=it.trim() },Modifier.fillMaxWidth(),label="Ключ Gemini API",secret=true)
+        if(result.isNotEmpty()) Small(result)
+        if(checking) Small("Проверяю подключение и распознавание…")
+        else if(editing) {
+            SadaField(key,{ key=it.filter { ch-> !ch.isWhitespace() && ch.category!=CharCategory.FORMAT } },Modifier.fillMaxWidth(),label="Ключ Gemini API",secret=true)
             SoftButton("Сохранить",null,{
                 if(key.isNotBlank()){
                     SecureStore.setGemini(ctx,key)
@@ -47,8 +51,24 @@ internal fun GeminiSettings() {
             },Modifier.fillMaxWidth())
             SoftButton("Отмена",null,{ key=""; editing=false },Modifier.fillMaxWidth())
         } else {
-            SoftButton(if(saved) "Заменить ключ" else "Ввести ключ",null,{editing=true},Modifier.fillMaxWidth())
-            if(saved) SoftButton("Удалить ключ",null,{SecureStore.setGemini(ctx,null); saved=false},Modifier.fillMaxWidth())
+            if(saved) {
+                AccentButton("Проверить Gemini",CinemaIcons.Refresh,{
+                    checking=true
+                    result=""
+                    scope.launch {
+                        try {
+                            val token=SecureStore.gemini(ctx)
+                            result=withContext(Dispatchers.IO) { probe(token) }
+                        } catch(e:CancellationException){throw e}
+                        catch(e:Exception){result=diagnosis(e)}
+                        finally {checking=false}
+                    }
+                },Modifier.fillMaxWidth())
+                Small("Тестовая картинка без ваших данных. Один запрос к API по вашему тарифу.")
+                Spacer(Modifier.height(8.dp))
+            }
+            SoftButton(if(saved) "Заменить ключ" else "Ввести ключ",null,{result="";editing=true},Modifier.fillMaxWidth())
+            if(saved) SoftButton("Удалить ключ",null,{SecureStore.setGemini(ctx,null); saved=false;result=""},Modifier.fillMaxWidth())
         }
     }
 }
@@ -73,11 +93,11 @@ private fun jpeg(ctx:Context,uri:Uri):ByteArray {
     if(opt.outWidth<=0 || opt.outHeight<=0) throw PhotoError("Не удалось прочитать фото")
     opt.inJustDecodeBounds=false
     opt.inSampleSize=1
-    while(maxOf(opt.outWidth,opt.outHeight)/opt.inSampleSize>2400) opt.inSampleSize*=2
+    while(maxOf(opt.outWidth,opt.outHeight)/opt.inSampleSize>2000) opt.inSampleSize*=2
     val bmp=read() ?: throw PhotoError("Ошибка декодирования")
     return try {
         ByteArrayOutputStream().use {
-            if(!bmp.compress(Bitmap.CompressFormat.JPEG,85,it)) throw PhotoError("Ошибка сжатия")
+            if(!bmp.compress(Bitmap.CompressFormat.JPEG,80,it)) throw PhotoError("Ошибка сжатия")
             it.toByteArray()
         }
     } finally { bmp.recycle() }
@@ -85,48 +105,107 @@ private fun jpeg(ctx:Context,uri:Uri):ByteArray {
 
 private val aiHttp by lazy {
     OkHttpClient.Builder().followRedirects(false).retryOnConnectionFailure(false)
-        .readTimeout(150,TimeUnit.SECONDS).writeTimeout(90,TimeUnit.SECONDS).build()
+        .connectTimeout(35,TimeUnit.SECONDS).readTimeout(240,TimeUnit.SECONDS)
+        .writeTimeout(150,TimeUnit.SECONDS).callTimeout(360,TimeUnit.SECONDS).build()
+}
+
+private fun diagnosis(e:Exception):String = when(e) {
+    is PhotoError -> e.message.orEmpty()
+    is java.net.UnknownHostException -> "Не найден адрес Google. Проверьте сеть и DNS."
+    is javax.net.ssl.SSLException -> "Не удалось установить защищённое соединение с Google. Проверьте время телефона и сеть."
+    is java.io.InterruptedIOException -> "Истекло время ожидания Gemini. Попробуйте одно фото или другую сеть."
+    is java.net.ConnectException -> "Не удалось подключиться к Google. Проверьте доступ к Gemini из этой сети."
+    is java.io.FileNotFoundException, is SecurityException -> "Нет доступа к фото. Выберите его заново из памяти телефона."
+    is org.json.JSONException -> "Gemini вернул ответ в неожиданном формате. Попробуйте один скриншот."
+    is java.io.IOException -> "Соединение прервано. Попробуйте другую сеть или меньше фото."
+    else -> "Ошибка распознавания · "+e.javaClass.simpleName
+}
+
+private fun apiFailure(code:Int,body:String):PhotoError {
+    val err=runCatching{JSONObject(body).optJSONObject("error")}.getOrNull()
+    val msg=err?.optString("message").orEmpty().lowercase()
+    val reason=err?.optJSONArray("details")?.optJSONObject(0)?.optString("reason").orEmpty()
+    val hint=when {
+        "location" in msg || "region" in msg || "country" in msg -> "Gemini недоступен в этом регионе."
+        "leaked" in msg -> "Google заблокировал раскрытый ключ. Создайте новый."
+        "billing" in msg -> "Проверьте условия оплаты проекта в Google AI Studio."
+        code==401 || "API_KEY_INVALID"==reason || "api key not valid" in msg -> "Ключ не принят. Замените его в настройках."
+        code==403 -> "Доступ запрещён. Проверьте ограничения ключа и доступ проекта к Gemini."
+        code==404 -> "Модель Gemini 3.1 Flash-Lite недоступна для этого проекта."
+        code==413 || "too large" in msg -> "Слишком большой запрос. Выберите меньше фото."
+        code==429 -> "Превышена квота Gemini. Проверьте лимит в AI Studio."
+        code in 500..599 -> "Сбой сервиса Gemini. Повторите позже."
+        else -> "Запрос отклонён. Запустите проверку Gemini в настройках."
+    }
+    return PhotoError("HTTP $code · $hint")
+}
+
+private fun requestJson(key:String,prompt:String,images:List<ByteArray>):JSONObject {
+    if(key.isBlank() || key.any{it.code !in 33..126}) throw PhotoError("Проверьте ключ Gemini в настройках")
+    val parts=JSONArray().put(JSONObject().put("text",prompt))
+    for(bytes in images) parts.put(JSONObject().put("inlineData",JSONObject()
+        .put("mimeType","image/jpeg").put("data",Base64.encodeToString(bytes,Base64.NO_WRAP))))
+    val payload=JSONObject().put("contents",JSONArray().put(JSONObject().put("role","user").put("parts",parts)))
+        .put("generationConfig",JSONObject().put("responseMimeType","application/json").put("temperature",0.1))
+        .toString().toByteArray(Charsets.UTF_8)
+    if(payload.size>19_000_000) throw PhotoError("Выберите меньше фото. Запрос превышает 19 МБ.")
+    val req=Request.Builder().url("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent")
+        .header("x-goog-api-key",key).post(payload.toRequestBody("application/json".toMediaType())).build()
+    return aiHttp.newCall(req).execute().use { res ->
+        val raw=res.body?.string().orEmpty()
+        if(!res.isSuccessful) throw apiFailure(res.code,raw)
+        val envelope=JSONObject(raw)
+        val first=envelope.optJSONArray("candidates")?.optJSONObject(0)
+            ?: throw PhotoError(if(envelope.optJSONObject("promptFeedback")?.has("blockReason")==true)
+                "Google отклонил содержимое. Проверьте выбранные фото." else "Gemini не вернул результат. Попробуйте снова.")
+        when(first.optString("finishReason")){
+            "MAX_TOKENS" -> throw PhotoError("Ответ обрезан. Выберите меньше скриншотов.")
+            "SAFETY","BLOCKLIST","PROHIBITED_CONTENT" -> throw PhotoError("Google отклонил содержимое фото.")
+        }
+        val chunks=first.optJSONObject("content")?.optJSONArray("parts")
+            ?: throw PhotoError("Пустой ответ Gemini. Попробуйте другой скриншот.")
+        val json=(0 until chunks.length()).joinToString("") {
+            val part=chunks.getJSONObject(it)
+            if(part.optBoolean("thought")) "" else part.optString("text","")
+        }.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        if(json.startsWith("[")){
+            val arr=JSONArray(json)
+            if(arr.length()!=1) throw PhotoError("Нужны снимки одного аккаунта.")
+            arr.getJSONObject(0)
+        } else JSONObject(json)
+    }
+}
+
+private fun probe(key:String):String {
+    val bmp=Bitmap.createBitmap(600,200,Bitmap.Config.ARGB_8888)
+    val digits=kotlin.random.Random.nextInt(10000,100000).toString()
+    val test=try {
+        val canvas=android.graphics.Canvas(bmp)
+        canvas.drawColor(android.graphics.Color.WHITE)
+        canvas.drawText(digits,80f,145f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{
+            textSize=120f
+            color=android.graphics.Color.BLACK
+        })
+        ByteArrayOutputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG,90,it); it.toByteArray() }
+    } finally { bmp.recycle() }
+    val output=requestJson(key,"Read the digits in this image. Return a JSON object with a single string property called digits.",listOf(test))
+    return if(output.optString("digits").trim()==digits) "Gemini работает. Ключ принят, цифры с картинки распознаны."
+        else "Ключ принят, но цифры распознаны неверно. Повторите проверку."
 }
 
 private suspend fun analyze(ctx:Context,uris:List<Uri>,key:String):PhotoDraft = withContext(Dispatchers.IO) {
     var bytes=0
-    val images=uris.map {
+    val images=uris.mapIndexed { i,uri ->
         ensureActive()
-        jpeg(ctx,it).also { data ->
-            bytes+=data.size
-            if(bytes>13_000_000) throw PhotoError("Слишком большой запрос. Выберите меньше фото.")
+        val data=try { jpeg(ctx,uri) } catch(e:Exception) {
+            throw PhotoError("Не удалось открыть фото №${i+1}. Сохраните его на телефон и выберите заново.")
         }
+        bytes+=data.size
+        if(bytes>13_000_000) throw PhotoError("Слишком большой запрос. Выберите меньше фото.")
+        data
     }
-    val body=object:RequestBody(){
-        override fun contentType()="application/json".toMediaType()
-        override fun writeTo(sink:BufferedSink) {
-            sink.writeUtf8("""{"contents":[{"parts":[""")
-            sink.writeUtf8(JSONObject().put("text",instructions).toString())
-            images.forEach {
-                sink.writeUtf8(""",{"inline_data":{"mime_type":"image/jpeg","data":"""")
-                sink.write(Base64.encode(it,Base64.NO_WRAP))
-                sink.writeUtf8(""""}}""")
-            }
-            sink.writeUtf8("""]}],"generationConfig":{"responseMimeType":"application/json","temperature":0.1}}""")
-        }
-    }
-    val req=Request.Builder().url("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent")
-        .header("x-goog-api-key",key).post(body).build()
     ensureActive()
-    aiHttp.newCall(req).execute().use { res ->
-        if(!res.isSuccessful) throw PhotoError(when(res.code){
-            400,401,403 -> "Проверьте ключ Gemini, доступ к модели и размер запроса"
-            429 -> "Лимит Gemini исчерпан. Повторите позже."
-            else -> "Gemini недоступен (HTTP ${res.code})"
-        })
-        val parts=JSONObject(res.body!!.string()).getJSONArray("candidates").getJSONObject(0)
-            .getJSONObject("content").getJSONArray("parts")
-        val json=(0 until parts.length()).joinToString("") {
-            val p=parts.getJSONObject(it)
-            if(p.optBoolean("thought")) "" else p.optString("text","")
-        }
-        PhotoDraft(JSONObject(json))
-    }
+    PhotoDraft(requestJson(key,instructions,images))
 }
 
 internal fun lotRange(n:String,options:List<String>):String {
@@ -221,7 +300,7 @@ internal fun PhotoLot(onApply:(PhotoDraft,Boolean)->Unit) {
                 else draft=d
             } catch(e:CancellationException){ throw e }
             catch(e:PhotoError){ message=e.message.orEmpty() }
-            catch(e:Exception){ message="Не удалось распознать фото. Проверьте сеть и повторите." }
+            catch(e:Exception){ message=diagnosis(e) }
             finally { busy=false }
         }
     },{pics=emptyList()},message="Выбрано фото: ${pics.size}. Весь кадр, включая видимый UID, будет передан Google. Не отправляйте пароли и личные данные. Возможна оплата по тарифу API.")
