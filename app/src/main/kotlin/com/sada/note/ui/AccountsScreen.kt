@@ -74,7 +74,7 @@ fun linkIcon(link: Link) = when (link) {
 fun AccountsScreen(
     contentPadding: PaddingValues,
     onOpen: (String) -> Unit,
-    onFunPay: () -> Unit,
+    go:(Int)->Unit,newLot:()->Unit,
 ) {
     val store = LocalStore.current
     val s = LocalSadaStrings.current
@@ -129,10 +129,10 @@ fun AccountsScreen(
                     Text("Sada Note", style = Cinema.type.title, color = c.textSecondary)
                 }
                 Spacer(Modifier.height(10.dp))
-                Text(s.tabAccounts, style = Cinema.type.display, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Обзор", style = Cinema.type.display, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        item(key = "summary") { SummaryCard(onFunPay, Modifier.padding(horizontal = 16.dp).entrance(1)) }
+        item(key = "summary") { Column(Modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){SalesHome(go,newLot)} }
         if (readyCount > 0) {
             item(key = "ready") {
                 ReadyBanner(readyCount, Modifier.animateItem().padding(horizontal = 16.dp)) { filter = Status.Wait.key }
@@ -140,7 +140,7 @@ fun AccountsScreen(
         }
         if (all.isNotEmpty()) {
             stickyHeader(key = "chips") {
-                val options = listOf<Pair<String?, String>>(null to s.all) + Status.entries.map { it.key to s.chip(it) }
+                val options = listOf<Pair<String?, String>>(null to s.all) + Status.entries.map { it.key to if(it==Status.Sold) "Архив продаж" else s.chip(it) }
                 LazyRow(
                     Modifier
                         .fillMaxWidth()
@@ -247,7 +247,7 @@ private fun ReadyBanner(count: Int, modifier: Modifier, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SummaryCard(onFunPay: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SummaryCard(onFunPay: () -> Unit, modifier: Modifier = Modifier) {
     val store = LocalStore.current
     val s = LocalSadaStrings.current
     val c = Cinema.colors
@@ -263,7 +263,7 @@ private fun SummaryCard(onFunPay: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(
             Modifier.fillMaxWidth().clip(heroShape)
-                .background(Brush.linearGradient(listOf(Color(0xFF203C8F), Color(0xFF152653))))
+                .background(Brush.linearGradient(listOf(Color(0xFF533C98), Color(0xFF152653))))
                 .padding(20.dp),
         ) {
             Text(s.profit + " · за всё время", style = t.label, color = muted)
@@ -432,7 +432,7 @@ fun AccountCard(account: Account, onClick: () -> Unit, modifier: Modifier = Modi
                     color = c.textSecondary, modifier = Modifier.padding(top = 5.dp))
             }
             Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
+            if(!Privacy.hidden) Row(verticalAlignment = Alignment.Bottom) {
                 Price(s.buy, "${money(account.cost)} TMT")
                 Spacer(Modifier.width(10.dp))
                 Price(s.sell, "${money(account.price)} $")

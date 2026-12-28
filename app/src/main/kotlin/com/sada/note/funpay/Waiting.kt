@@ -14,11 +14,12 @@ internal object Waiting {
     fun update(ctx: Context, profile: String, id: String, incoming: Boolean) {
         val p = prefs(ctx,profile)
         if (!incoming) {
+            p.edit().remove("since_$id").apply()
             if (p.contains("at_$id")) p.edit().remove("at_$id").apply()
             ctx.getSystemService(android.app.NotificationManager::class.java)
                 .cancel("waiting_$profile", id.hashCode())
         } else if (!p.contains("at_$id")) {
-            p.edit().putLong("at_$id",System.currentTimeMillis()).apply()
+            p.edit().putLong("since_$id",System.currentTimeMillis()).putLong("at_$id",System.currentTimeMillis()).apply()
         }
     }
 

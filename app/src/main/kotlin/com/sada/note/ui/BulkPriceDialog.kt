@@ -28,6 +28,14 @@ internal fun BulkPriceDialog(accountId: String, accountName: String, allLots: Li
     val group=allLots.filter { it.gameLabel()==game }
     val lots=(if(!byGame) allLots else group.filter { section==every || it.sectionLabel()==section }).distinctBy { it.offerId }
     val fp = LocalFunPay.current
+    val d=desk(accountId)
+    val money=com.sada.note.data.LocalStore.current.money
+    var mode by remember{mutableStateOf("Сейчас")}
+    var floor by remember{mutableStateOf("")}
+    var term by remember{mutableStateOf("7")}
+    var cost by remember{mutableStateOf("")}
+    val later=mode=="По возрасту"
+    val timed=mode=="Скидка"
     val scope = rememberCoroutineScope()
     var delta by remember { mutableStateOf("-5") }
     var percent by remember { mutableStateOf(false) }
@@ -51,13 +59,25 @@ internal fun BulkPriceDialog(accountId: String, accountName: String, allLots: Li
             lines = listOf("Введите ненулевое изменение, например -5 или +5.")
             return
         }
+        val minimum=priceNumber(floor)
+        if ((floor.isNotBlank() || later) && (minimum==null || minimum.signum()<=0)) {
+            lines=listOf("Задайте положительный минимум в USD");return
+        }
+        if ((later || timed) && ((term.toIntOrNull() ?: 0) !in 1..365 || amount.signum()>=0)){
+            lines=listOf("Нужно снижение и срок от 1 до 365");return
+        }
         busy = true; lines = emptyList(); preview = emptyList(); prepared = false
         scope.launch {
             try {
                 val worker = BulkPrices(fp.ready(accountId))
                 for (lot in lots.distinctBy { it.offerId }) {
                     if (stop) break
-                    try { preview = preview + worker.preview(lot, amount, percent) }
+                    try {
+                        val c=worker.preview(lot,amount,percent)
+                        if(minimum!=null && (c.currency!="$" || c.after<minimum)) error("Ниже минимума или не USD")
+                        if(d.entries().any{it.optLong("id")==lot.offerId && it.optLong("until")>0} || d.p.contains("rule:"+lot.offerId)) error("Уже есть скидка или правило")
+                        preview=preview+c
+                    }
                     catch (e: CancellationException) { throw e }
                     catch (e: UnauthorizedException) { throw e }
                     catch (e: Exception) { lines = lines + "${lot.title.take(50)}: ${e.fpText()}" }
@@ -80,7 +100,16 @@ internal fun BulkPriceDialog(accountId: String, accountName: String, allLots: Li
                 for (change in preview) {
                     if (stop) break
                     try {
-                        worker.apply(change)
+                        if(later){
+                            val l=change.lot
+                            val rule=org.json.JSONObject().put("id",l.offerId).put("node",l.nodeId).put("title",l.title)
+                                .put("old",change.before.toPlainString()).put("new",change.after.toPlainString()).put("days",term.toInt())
+                            d.set("rule:"+l.offerId,rule.toString())
+                            d.event("Снижение запланировано #"+l.offerId)
+                        }else{
+                            worker.apply(change)
+                            d.record(change,if(timed) System.currentTimeMillis()+term.toLong()*3600000L else 0L)
+                        }
                         saved++
                         lines = lines + "✓ ${change.lot.title.take(50)}: ${change.after} ${change.currency}"
                     } catch (e: CancellationException) { throw e }
@@ -122,6 +151,13 @@ internal fun BulkPriceDialog(accountId: String, accountName: String, allLots: Li
                             FilterChip(value + if (percent) "%" else " $", delta == value, { delta = value })
                         }
                     }
+                    SelectField("Когда",mode,listOf("Сейчас","Скидка","По возрасту"),{mode=it})
+                    if(later || timed){
+                        SadaField(term,{term=it},label=if(later)"Дней без продажи от создания или обнаружения" else "Срок скидки, часов")
+                        Small("Нужен фоновый режим. Проверка раз в 5 минут. При остановке возврат или снижение задержится.")
+                    }
+                    SadaField(floor,{floor=it},label=if(later)"Минимум USD" else "Минимум USD · необязательно")
+                    SadaField(cost,{cost=it},label="Закупка каждого в TMT · для расчёта")
                     SadaField(delta, { delta = it }, label = "Изменение (+ / −)")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip("USD", !percent, { percent = false })
@@ -133,7 +169,13 @@ internal fun BulkPriceDialog(accountId: String, accountName: String, allLots: Li
                 if (busy && stop) Text("Завершаем текущий лот…")
                 if (finished) Text("Без подтверждения: ${processed - saved} · Не обработано: ${preview.size - processed}")
                 if (prepared && !busy && !finished) Text("К изменению: ${preview.size} · Пропущено: ${lots.size - preview.size}")
+                if(prepared) Head(when {later->"Один раз через $term дн. от создания или обнаружения";timed->"Скидка на $term ч.";else->"Сразу"})
                 if (!finished) preview.forEach { p ->
+                    if(p.currency=="$"){
+                        val net=p.after.toDouble()*(1-money.fee/100)-money.fix
+                        val buy=priceNumber(cost)?.toDouble()
+                        Small(if(buy==null)"После комиссии: "+com.sada.note.data.money(net)+" $" else "Прибыль: "+com.sada.note.data.money(net-buy/money.rate)+" $")
+                    }
                     Text("#${p.lot.offerId} · ${p.lot.title.take(70)}", style = Cinema.type.caption, color = Cinema.colors.textSecondary)
                     Text("${p.before} → ${p.after} ${p.currency}", style = Cinema.type.title, color = Cinema.colors.text)
                 }

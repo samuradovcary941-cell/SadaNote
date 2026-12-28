@@ -59,6 +59,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ChatsScreen(contentPadding: PaddingValues, onOpenChat: (String, String) -> Unit, onConnect: () -> Unit) {
     val fp = LocalFunPay.current
+    val d=desk(fp.activeId)
     val s = LocalSadaStrings.current
     val c = Cinema.colors
     val t = Cinema.type
@@ -198,7 +199,7 @@ fun ChatsScreen(contentPadding: PaddingValues, onOpenChat: (String, String) -> U
                 }
             }
             if (filtered.isEmpty()) item(key = "empty_search") { EmptyText(s.noneInFilter, Modifier.padding(20.dp)) }
-            items(filtered, key = { it.id }) { chat ->
+            items(filtered.sortedByDescending{d.on("pin"+it.id)}, key = { it.id }) { chat ->
                 ChatListRow(chat, Modifier.animateItem()) { onOpenChat(chat.id, chat.name) }
             }
         }
@@ -214,7 +215,11 @@ private fun ChatListRow(chat: ChatItem, modifier: Modifier, onClick: () -> Unit)
     val haptics = rememberHaptics()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val linked = store.links[chat.id]?.let(store::account)
-    val name = chat.name.ifBlank { chat.id }
+    val d=desk(LocalFunPay.current.activeId)
+    val since=d.ctx.getSharedPreferences("waiting_"+d.id,0).getLong("since_"+chat.id,0)
+    var now by remember{mutableStateOf(System.currentTimeMillis())}
+    LaunchedEffect(since){while(since>0){delay(30000);now=System.currentTimeMillis()}}
+    val name = (if(d.on("pin"+chat.id)) "★ " else "") + chat.name.ifBlank { chat.id }
 
     Row(
         modifier
@@ -252,6 +257,7 @@ private fun ChatListRow(chat: ChatItem, modifier: Modifier, onClick: () -> Unit)
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp),
             )
+            if(since>0) Small("Ожидает "+((now-since)/60000).coerceAtLeast(0)+" мин")
             val lot = store.chatLots[chat.id]
             if (!lot.isNullOrEmpty()) {
                 Text(

@@ -1,4 +1,5 @@
 package com.sada.note.funpay
+import okhttp3.RequestBody.Companion.toRequestBody
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
@@ -247,7 +248,7 @@ class FunPayClient(
         }.takeLast(60)
     }
 
-    suspend fun sendMessage(chatId: String, text: String) = withContext(Dispatchers.IO) {
+    suspend fun sendMessage(chatId: String, text: String, photo:ByteArray?=null) = withContext(Dispatchers.IO) {
         lock.withLock {
             getPage("$BASE/chat/")
             val node: Any = chatId.toLongOrNull() ?: chatId
@@ -257,6 +258,16 @@ class FunPayClient(
             )
             val request = JSONObject().put("action", "chat_message")
                 .put("data", JSONObject().put("node", node).put("last_message", -1).put("content", text))
+            if(photo!=null){
+                val multipart=MultipartBody.Builder().setType(MultipartBody.FORM)
+                    .addFormDataPart("file","photo.jpg",photo.toRequestBody("image/jpeg".toMediaType()))
+                    .addFormDataPart("file_id","0").build()
+                val (status,raw)=exec(xhr("$BASE/file/addChatImage","$BASE/chat/?node=$chatId",multipart))
+                check(status==200)
+                val imageId=JSONObject(raw).getLong("fileId")
+                require(imageId>0)
+                request.getJSONObject("data").put("image_id",imageId)
+            }
             val form = FormBody.Builder()
                 .add("objects", objects.toString()).add("request", request.toString())
                 .add("csrf_token", csrf ?: "").build()

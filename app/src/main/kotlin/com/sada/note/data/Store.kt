@@ -50,7 +50,14 @@ data class Money(
  * Kept in Compose state for the UI and written to one private JSON file after every change.
  */
 @Stable
-class Store private constructor(private val file: File) {
+class Store private constructor(private val file: File,private val app:Context) {
+    var trash by mutableStateOf(emptyList<Account>())
+        private set
+    fun recover(a:Account){
+        if(account(a.id)!=null) return
+        trash=trash.filterNot { it.id==a.id }
+        upsert(a)
+    }
     var accounts: List<Account> by mutableStateOf(emptyList())
         private set
 
@@ -109,6 +116,7 @@ class Store private constructor(private val file: File) {
 
     /** Replaces the account with the same id, or adds a new one on top with the next number. */
     fun upsert(account: Account): Account {
+        trash=trash.filterNot{it.id==account.id}
         val saved: Account
         val existing = accounts.firstOrNull { it.id == account.id }
         if (existing != null) {
@@ -142,6 +150,7 @@ class Store private constructor(private val file: File) {
     }
 
     fun delete(id: String) {
+        account(id)?.let { a->trash=(listOf(a)+trash.filterNot{it.id==id}).take(30) }
         accounts = accounts.filterNot { it.id == id }
         links = links.filterValues { it != id }
         persist()
@@ -237,6 +246,8 @@ class Store private constructor(private val file: File) {
             runCatching { JSONObject(source.readText()).takeIf { it.optJSONArray("accounts") != null } }.getOrNull()
         } ?: return
         runCatching {
+            val bin=o.optJSONArray("trash") ?: JSONArray()
+            trash=List(bin.length()){Account.fromJson(bin.getJSONObject(it))}
             val arr = o.optJSONArray("accounts") ?: JSONArray()
             accounts = (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.let(Account::fromJson) }
             val d = Money()
@@ -266,9 +277,11 @@ class Store private constructor(private val file: File) {
     }
 
     private fun persist() {
+        CloudCopy.schedule(app,this)
         // Serialize on the caller (a consistent snapshot), write on the background thread.
         val text = JSONObject().apply {
             put("v", 2)
+            put("trash",JSONArray().apply{trash.forEach{ put(it.toJson()) }})
             put("accounts", JSONArray().apply { accounts.forEach { put(it.toJson()) } })
             put("rate", money.rate)
             put("fee", money.fee)
@@ -312,7 +325,7 @@ class Store private constructor(private val file: File) {
         private var instance: Store? = null
 
         fun get(context: Context): Store = instance ?: synchronized(this) {
-            instance ?: Store(File(context.applicationContext.filesDir, "sada_note.json")).also {
+            instance ?: Store(File(context.applicationContext.filesDir, "sada_note.json"),context.applicationContext).also {
                 it.load()
                 instance = it
             }

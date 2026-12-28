@@ -166,13 +166,20 @@ class FunPayService : Service() {
         // chats
         try {
             val chats = client.fetchChats()
-            runCatching { com.sada.note.ChatWidget.publish(this,w.profile.id,chats.count { it.unread }) }
+            runCatching { com.sada.note.ChatWidget.publish(this,w.profile.id,chats.count { it.unread },chats.firstOrNull{it.unread}) }
+            val desk=Desk(this,w.profile.id)
             for (c in chats.filter { it.unread }) {
                 val k = "${c.id}:${c.text}"
                 if (w.seen.add(k) && !w.firstPoll) {
                     notifyChat(w, c)
                     try {
-                        replyWhileAway(w, c)
+                        val session=AwayReply.active(this,w.profile.id)
+                        if(session!=0L && desk.allowed(c.id)) scope.launch {
+                            delay((desk.str("delay","15").toLongOrNull() ?: 15L)*1000L)
+                            if(session==AwayReply.active(this@FunPayService,w.profile.id) && desk.allowed(c.id))
+                                try {replyWhileAway(w,c)} catch(e:CancellationException){throw e}
+                                catch(e:Exception){desk.event("Автоответ не подтверждён")}
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: UnauthorizedException) {
@@ -229,6 +236,7 @@ class FunPayService : Service() {
             w.nextSalesAt = System.currentTimeMillis() + 300_000L
             try {
                 client.syncLotSales()
+                Desk(this,w.profile.id).tick(client)
                 client.lotTimeline?.snapshot()?.let { snapshot ->
                     w.alerts.sales(snapshot)
                     w.alerts.reviews(client, snapshot)
@@ -260,6 +268,7 @@ class FunPayService : Service() {
                 w.nextReviewAt = System.currentTimeMillis() + 300_000L
                 try {
                     val count = ReviewReplies(this, w.profile.id, client).scan()
+                    if(count>0) Desk(this,w.profile.id).event("Ответы на отзывы: $count")
                     w.reviewLine = "отзывы: ответов $count"
                     if (count > 0) w.alerts.publish(SmartAlertKind.Automation, "review_reply", "Автоответы на отзывы",
                         "Отправлено ответов: $count")
@@ -289,6 +298,7 @@ class FunPayService : Service() {
         if (autoRaise && System.currentTimeMillis() >= w.nextRaiseAt) {
             try {
                 val r = client.raiseAll()
+                if(r.raised.isNotEmpty()) Desk(this,w.profile.id).event("Поднято: "+r.raised.joinToString())
                 FunPayHub.get(applicationContext).recordRaise(w.profile.id, r) // countdowns on the FunPay screen
                 val waitSec = r.waiting.minOfOrNull { it.second }
                 w.nextRaiseAt = System.currentTimeMillis() +
@@ -321,7 +331,7 @@ class FunPayService : Service() {
     private suspend fun checkAndReply(w:Worker,chat:ChatItem) {
         val session = AwayReply.active(this, w.profile.id)
         if (session == 0L) { w.awayLine = ""; return }
-        val message = AwayReply.message(this, w.profile.id).trim()
+        var message = AwayReply.message(this, w.profile.id).trim()
         if (message.isBlank()) return
         // Only verified incoming human messages. HTML fallback / system messages are skipped.
         val history = w.client.fetchHistory(chat.id)
@@ -331,10 +341,17 @@ class FunPayService : Service() {
         }
         val latest = history.lastOrNull() ?: return
         if (latest.mine || (latest.authorId ?: 0) <= 0L || latest.authorId == w.client.userId) return
+        val desk=Desk(this,w.profile.id)
+        if(!desk.allowed(chat.id)) return
+        if(desk.on("custom")){
+            val raw=getSharedPreferences("ideas",0).getString(w.profile.id,"[]") ?: "[]"
+            message=com.sada.note.ui.suggestions(raw,latest.text,chat.name,false).firstOrNull() ?: message
+        }
         if (!AwayReply.reserve(this, w.profile.id, chat.id, session)) return
         if (AwayReply.active(this, w.profile.id) != session) return
         w.client.sendMessage(chat.id, message)
         Waiting.update(this, w.profile.id, chat.id, false)
+        desk.event("Автоответ · "+chat.name.take(30))
         w.awayLine = "автоответ: отправлен"
         w.alerts.publish(SmartAlertKind.Automation, "away_${chat.id}", "Автоответ отправлен",
             "Диалог: ${chat.name.take(60)}")
@@ -403,6 +420,13 @@ class FunPayService : Service() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
             .setContentIntent(chatIntent(w, c, id))
+            .addAction(NotificationCompat.Action.Builder(0,"Ответить",
+                PendingIntent.getBroadcast(this,id,Intent(this,QuickAnswer::class.java)
+                    .setData(android.net.Uri.parse("sada://reply/"+android.net.Uri.encode(w.profile.id)+"/"+android.net.Uri.encode(c.id)))
+                    .putExtra("seller",w.profile.id).putExtra("chat",c.id).putExtra("nid",id),
+                    PendingIntent.FLAG_UPDATE_CURRENT or (if(Build.VERSION.SDK_INT>=31) PendingIntent.FLAG_MUTABLE else 0)))
+                .addRemoteInput(androidx.core.app.RemoteInput.Builder("answer").setLabel("Ответ покупателю").build())
+                .setAuthenticationRequired(true).build())
             .build()
         getSystemService(NotificationManager::class.java).notify(id, n)
     }

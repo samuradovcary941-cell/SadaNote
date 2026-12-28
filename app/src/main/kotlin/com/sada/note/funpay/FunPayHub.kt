@@ -141,7 +141,7 @@ class FunPayHub(context: Context) {
             .onSuccess {
                 if (id == activeId) {
                     chats = it
-                    runCatching { com.sada.note.ChatWidget.publish(ctx,id,chats.orEmpty().count { it.unread }) }
+                    runCatching { com.sada.note.ChatWidget.publish(ctx,id,chats.orEmpty().count { it.unread },chats?.firstOrNull{it.unread}) }
                     chatsError = ""
                 }
             }

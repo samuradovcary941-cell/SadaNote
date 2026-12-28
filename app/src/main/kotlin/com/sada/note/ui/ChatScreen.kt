@@ -266,6 +266,7 @@ fun ChatScreen(chatId: String, chatName: String, onBack: () -> Unit, onOpenAccou
                 )
             }
         }
+        ChatTools(desk(profile),chatId,messages?.lastOrNull{!it.mine && (it.authorId ?: 0L)>0L}?.text.orEmpty(),text,{text=it},{load()})
         // Input
         Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp), verticalAlignment = Alignment.Bottom) {
             SadaField(text, { text = it; note = "" }, Modifier.weight(1f), placeholder = s.chMessage, singleLine = false)

@@ -16,6 +16,8 @@ data class FpProfile(val id: String, val key: String, val name: String)
  * (Android Keystore), not as plain text.
  */
 object SecureStore {
+    fun cloud(ctx:Context)=prefs(ctx).getString("cloud",null)
+    fun setCloud(ctx:Context,s:String?)=prefs(ctx).edit().putString("cloud",s).apply()
     @Volatile
     private var cached: SharedPreferences? = null
 

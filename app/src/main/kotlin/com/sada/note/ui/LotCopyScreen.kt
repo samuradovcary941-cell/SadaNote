@@ -246,11 +246,13 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
     val q = query.trim().lowercase()
     var onlyPicked by remember(sourceId) { mutableStateOf(false) }
     var order by remember(sourceId) { mutableIntStateOf(0) }
+    val duplicates=remember(lots){lots.filter{it.title.isNotBlank()}.groupBy{it.nodeId to it.title.trim().lowercase()}.values.filter{it.size>1}.flatten().map{it.offerId}.toSet()}
     val matches = lots.filter { lot ->
         (!onlyPicked || lot.offerId in picked) && (q.isEmpty() ||
             listOf(lot.title, lot.game, lot.section, lot.offerId.toString()).any { it.contains(q, true) })
     }
     val visible = when (order) {
+        3 -> matches.filter{it.offerId in duplicates}
         1 -> matches.sortedBy { it.stock ?: Int.MAX_VALUE }
         2 -> matches.sortedByDescending { history.lots[it.offerId]?.created.orEmpty() }
         else -> matches
@@ -294,6 +296,7 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
                         style=t.caption, color=c.textSecondary, modifier=Modifier.padding(top=4.dp))
                 }
             }
+            item(key="desk"){PriceDesk(source.id,lots.filter{it.offerId in picked && hiddenCount==0 && !busy && !loading},::loadLots)}
             item(key = "accounts") {
                 SurfaceCard(Modifier.animateContentSize(), padding = PaddingValues(14.dp)) {
                     Text(s.lcSource, style = t.label, color = c.textSecondary, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
@@ -373,13 +376,14 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip("Все", order == 0 && !onlyPicked, { order = 0; onlyPicked = false; query = "" })
                     FilterChip("Мало товара", order == 1, { order = 1 })
+                    FilterChip("Дубли · "+duplicates.size,order==3,{order=if(order==3)0 else 3})
                     FilterChip("Сначала новые", order == 2, { order = 2 })
                     if (picked.isNotEmpty()) FilterChip("Выбрано · ${picked.size}", onlyPicked, {
                         onlyPicked = !onlyPicked; query = ""
                     })
                 }
             }
-            if (matches.isEmpty() && lots.isNotEmpty()) item(key = "no_matches") {
+            if (visible.isEmpty() && lots.isNotEmpty()) item(key = "no_matches") {
                 EmptyText(s.noneInFilter, Modifier.fillMaxWidth().padding(20.dp))
             }
             if (visible.isNotEmpty()) {
@@ -469,6 +473,11 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
                                     !dates?.created.isNullOrBlank() -> "Создан: " + showDay(dates!!.created)
                                     !dates?.firstSeen.isNullOrBlank() -> "Обнаружен: " + showDay(dates!!.firstSeen)
                                     else -> "Создание: неизвестно"
+                                }
+                                val since=parseDay(dates?.created.orEmpty()) ?: parseDay(dates?.firstSeen.orEmpty())
+                                if(since!=null && sale==null){
+                                    val age=ChronoUnit.DAYS.between(since,java.time.LocalDate.now()).coerceAtLeast(0)
+                                    Text((if(dates?.created.isNullOrEmpty())"Наблюдаем " else "На продаже ")+age+" дн.",style=t.label,color=if(age>=7)c.danger else c.textSecondary)
                                 }
                                 val sold = when {
                                     sale == null -> "Продажа: —"

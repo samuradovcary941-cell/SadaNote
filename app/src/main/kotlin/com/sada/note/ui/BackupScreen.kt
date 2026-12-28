@@ -118,6 +118,7 @@ fun BackupScreen(contentPadding: PaddingValues) {
                 .padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            VaultTools()
             VaultArt()
             Spacer(Modifier.height(16.dp))
             Text(s.bkHint, style = t.body, color = c.textSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -266,7 +267,7 @@ private fun VaultArt() {
 
 /** New backup password: twice, at least 4 characters. */
 @Composable
-private fun NewPasswordDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+internal fun NewPasswordDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     val s = LocalSadaStrings.current
     var p1 by remember { mutableStateOf("") }
     var p2 by remember { mutableStateOf("") }

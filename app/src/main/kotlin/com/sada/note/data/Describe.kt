@@ -145,8 +145,9 @@ object Translate {
         }
     }
 
-    private fun google(text: String): String {
-        val body = get("https://translate.googleapis.com/translate_a/single?client=gtx&sl=ru&tl=en&dt=t&q=" + URLEncoder.encode(text, "UTF-8"))
+    suspend fun chat(text:String)=withContext(Dispatchers.IO){google(text,text.any{it in 'А'..'я'})}
+    private fun google(text: String,ru:Boolean=true): String {
+        val body = get("https://translate.googleapis.com/translate_a/single?client=gtx&sl=${if(ru)"ru" else "en"}&tl=${if(ru)"en" else "ru"}&dt=t&q=" + URLEncoder.encode(text, "UTF-8"))
         val parts = JSONArray(body).getJSONArray(0)
         val v = (0 until parts.length()).joinToString("") { parts.optJSONArray(it)?.optString(0).orEmpty() }.trim()
         require(v.isNotEmpty())

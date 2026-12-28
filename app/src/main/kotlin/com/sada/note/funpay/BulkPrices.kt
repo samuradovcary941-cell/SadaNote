@@ -48,7 +48,11 @@ class BulkPrices(private val client: FunPayClient) {
                 PriceChange(lot, before, after, currency)
             }
         }
-    suspend fun apply(change: PriceChange) = withContext(Dispatchers.IO) {
+    suspend fun append(lot:MyLot,suffix:String){
+        val probe=preview(lot,java.math.BigDecimal("100"),true)
+        apply(probe.copy(after=probe.before),suffix)
+    }
+    suspend fun apply(change: PriceChange,suffix:String?=null) = withContext(Dispatchers.IO) {
         client.lock.withLock {
             val f = form(change.lot)
             val pub = FunPayPublisher(client)
@@ -63,10 +67,13 @@ class BulkPrices(private val client: FunPayClient) {
             if (token.isBlank()) throw FunPayException("Нет CSRF-токена")
             if (formData.count { it.key() == "price" } != 1)
                 throw FunPayException("Поле цены отсутствует или неоднозначно")
+            val desc="fields[desc][ru]"
+            val original=formData.singleOrNull{it.key()==desc}?.value()
+            if(suffix!=null) require(!suffix.isBlank() && original!=null && !original.endsWith(suffix)){"Описание не найдено или текст уже добавлен"}
             val editUrl = "${FunPayClient.BASE}/lots/offerEdit?offer=${change.lot.offerId}"
             val body = FormBody.Builder().apply {
                 for (field in formData) {
-                    if (field.key() !in setOf("price", "csrf_token")) add(field.key(), field.value())
+                    if (field.key() !in setOf("price", "csrf_token")) add(field.key(), if(suffix!=null && field.key()==desc) field.value()+"\n"+suffix else field.value())
                 }
                 add("price", change.after.toPlainString())
                 add("csrf_token", token)
@@ -77,7 +84,9 @@ class BulkPrices(private val client: FunPayClient) {
                 ?: throw FunPayException("Неожиданный ответ; проверьте цену вручную")
             if (client.truthy(result.opt("error")) || (result.optJSONArray("errors")?.length() ?: 0) > 0)
                 throw FunPayException("FunPay отклонил изменение цены")
-            val saved = priceNumber(pub.parseForm(form(change.lot))["price"]?.value.orEmpty())
+            val verified=form(change.lot)
+            if(suffix!=null) check(verified.selectFirst("[name='fields[desc][ru]']")?.`val`()?.trim()?.endsWith(suffix)==true){"Проверьте описание"}
+            val saved = priceNumber(pub.parseForm(verified)["price"]?.value.orEmpty())
             if (saved == null || saved.compareTo(change.after) != 0)
                 throw FunPayException("Новая цена не подтверждена; проверьте лот")
             Unit

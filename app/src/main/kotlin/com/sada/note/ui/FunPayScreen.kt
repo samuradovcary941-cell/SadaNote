@@ -67,7 +67,7 @@ import kotlinx.coroutines.launch
 
 /** FunPay: sign-in with golden_key, background work, raising lots and Telegram. Chats have their own tab. */
 @Composable
-fun FunPayScreen(contentPadding: PaddingValues, onOpenSite: () -> Unit) {
+fun FunPayScreen(contentPadding: PaddingValues, onOpenSite: () -> Unit,jump:Int,consume:()->Unit) {
     val fp = LocalFunPay.current
     val s = LocalSadaStrings.current
     val c = Cinema.colors
@@ -87,6 +87,7 @@ fun FunPayScreen(contentPadding: PaddingValues, onOpenSite: () -> Unit) {
         } else {
             AccountsCard(onOpenSite, Modifier.entrance(1))
             var panel by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
+            LaunchedEffect(jump){if(jump>=0){panel=jump;consume()}}
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Управление", "Уведомления", "Автоответы", "Telegram").forEachIndexed { i, name ->
                     FilterChip(name, panel == i, { panel = i })
@@ -98,7 +99,7 @@ fun FunPayScreen(contentPadding: PaddingValues, onOpenSite: () -> Unit) {
                     RaiseCard(Modifier.entrance(3))
                 }
                 1 -> SmartAlertsCard(fp.activeId)
-                2 -> { ReplyEditor(fp.activeId); AwayReplyCard(fp.activeId) }
+                2 -> { AwayOptions(fp.activeId); ReplyEditor(fp.activeId); AwayReplyCard(fp.activeId) }
                 else -> TelegramCard(Modifier.entrance(2))
             }
         }

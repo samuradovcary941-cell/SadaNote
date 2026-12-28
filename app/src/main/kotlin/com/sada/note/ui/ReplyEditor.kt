@@ -18,12 +18,12 @@ private fun rules(raw:String) = runCatching {
     List(a.length()){ i -> val o=a.getJSONObject(i); Rule(o.getString("k"),o.getString("b")) }
 }.getOrDefault(emptyList())
 
-internal fun suggestions(raw:String,message:String,name:String):List<String> {
+internal fun suggestions(raw:String,message:String,name:String,manual:Boolean=true):List<String> {
     val matched=rules(raw).filter { r -> r.keys.split(',').any {
         val k=it.trim()
         k.isNotEmpty() && (k=="*" || message.contains(k,true))
     }}.sortedBy { it.keys.trim()=="*" }.map { it.body.replace("{имя}",name) }
-    return matched.distinct().ifEmpty { replyIdeas(message) }
+    return matched.distinct().ifEmpty { if(manual) replyIdeas(message) else emptyList() }
 }
 
 @Composable
@@ -44,7 +44,7 @@ internal fun ReplyEditor(profile:String) = key(profile) {
     val c=Cinema.colors
     SurfaceCard(Modifier.animateContentSize()) {
         Text("Мои ответы",style=t.title,color=c.text)
-        Text("Через запятую укажите слова или * для всех сообщений. {имя} подставит ник. Подсказки отправляете вы.",style=t.caption,color=c.textSecondary)
+        Text("Через запятую укажите слова или * для всех сообщений. {имя} подставит ник. Автоотправка включается отдельно.",style=t.caption,color=c.textSecondary)
         list.forEachIndexed { i,r ->
             Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

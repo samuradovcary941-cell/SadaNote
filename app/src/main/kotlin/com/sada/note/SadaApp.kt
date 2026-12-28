@@ -342,6 +342,7 @@ private fun MainTabs(
     val store = LocalStore.current
     val haptics = rememberHaptics()
     val backdrop = rememberBackdrop()
+    var jump by remember { mutableStateOf(-1) }
     val holder = rememberSaveableStateHolder()
     val funPay = LocalFunPay.current
     val tabs = listOf(
@@ -379,14 +380,14 @@ private fun MainTabs(
                         0 -> AccountsScreen(
                             contentPadding = listPadding,
                             onOpen = { onPush(Route.Edit(it)) },
-                            onFunPay = onFunPay,
+                            go={ i->jump=when(i){5->2;2->0;else->-1};onTab(if(i==5) 2 else i) },newLot={onPush(Route.Edit(null))},
                         )
                         1 -> ChatsScreen(
                             listPadding,
                             onOpenChat = { id, name -> onPush(Route.Chat(id, name)) },
                             onConnect = { onTab(2) },
                         )
-                        2 -> FunPayScreen(padding, onOpenSite = onFunPay)
+                        2 -> FunPayScreen(padding, onOpenSite = onFunPay, jump=jump,consume={jump=-1})
                         3 -> LotCopyScreen(listPadding)
                         else -> SettingsTab(
                             padding,
