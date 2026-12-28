@@ -69,7 +69,7 @@ fun linkIcon(link: Link) = when (link) {
     Link.Social -> CinemaIcons.Social
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun AccountsScreen(
     contentPadding: PaddingValues,
@@ -83,13 +83,14 @@ fun AccountsScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var phoneF by rememberSaveable { mutableStateOf(0) }  // 0 any, 1 with a bound number, 2 without
     var sort by rememberSaveable { mutableStateOf(0) }    // 0 as stored, 1 newest, 2 oldest, 3 price down, 4 price up
+    var filtersOpen by rememberSaveable { mutableStateOf(false) }
     val all = store.accounts
     val q = query.trim().lowercase()
     val rows = all
         .filter { filter == null || it.status.key == filter }
         .filter { phoneF == 0 || (phoneF == 1) == it.phone }
         .filter {
-            q.isEmpty() || listOf(it.name(s.acc), it.mailLogin, it.uid, it.phoneNum, it.num.toString(), it.sp.joinToString(" "))
+            q.isEmpty() || listOf(it.name(s.acc), it.mailLogin, it.uid, it.phoneNum, it.num.toString(), it.sp.joinToString(" "), it.lp.joinToString(" "))
                 .joinToString(" ").lowercase().contains(q)
         }
         .let { list ->
@@ -112,27 +113,12 @@ fun AccountsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "header") {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .entrance(0),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(c.accent),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("S", style = Cinema.type.title, color = c.onAccent)
-                    }
-                    Spacer(Modifier.width(9.dp))
-                    Text("Sada Note", style = Cinema.type.title, color = c.textSecondary)
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("Обзор", style = Cinema.type.display, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).entrance(0),verticalAlignment=Alignment.CenterVertically){
+                Text("Sada Note",style=Cinema.type.headline,color=c.text,modifier=Modifier.weight(1f))
+                AccentButton("Аккаунт",CinemaIcons.Plus,newLot)
             }
         }
-        item(key = "summary") { Column(Modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){SalesHome(go,newLot)} }
+        item(key = "summary") { Column(Modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){SalesHome(go)} }
         if (readyCount > 0) {
             item(key = "ready") {
                 ReadyBanner(readyCount, Modifier.animateItem().padding(horizontal = 16.dp)) { filter = Status.Wait.key }
@@ -168,7 +154,7 @@ fun AccountsScreen(
                     query,
                     { query = it },
                     Modifier.padding(horizontal = 16.dp),
-                    placeholder = s.fSearch,
+                    placeholder = "Почта, UID, телефон или скин",
                     trailing = if (query.isNotEmpty()) {
                         { IconCircle(CinemaIcons.Close, null, { query = "" }, size = 40.dp, tint = c.textSecondary) }
                     } else {
@@ -176,17 +162,23 @@ fun AccountsScreen(
                     },
                 )
             }
-            item(key = "filters2") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    item { FilterChip(s.fPhoneYes, phoneF == 1, { phoneF = if (phoneF == 1) 0 else 1 }) }
-                    item { FilterChip(s.fPhoneNo, phoneF == 2, { phoneF = if (phoneF == 2) 0 else 2 }) }
-                    item { FilterChip(s.fSortNew, sort == 1, { sort = if (sort == 1) 0 else 1 }) }
-                    item { FilterChip(s.fSortOld, sort == 2, { sort = if (sort == 2) 0 else 2 }) }
-                    item { FilterChip(s.fPriceDown, sort == 3, { sort = if (sort == 3) 0 else 3 }) }
-                    item { FilterChip(s.fPriceUp, sort == 4, { sort = if (sort == 4) 0 else 4 }) }
+            item(key="filterMenu"){
+                Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
+                    Text("Аккаунты · "+rows.size,style=Cinema.type.title,color=c.text,modifier=Modifier.weight(1f))
+                    if(phoneF!=0 || sort!=0 || filter!=null || query.isNotEmpty()){
+                        MiniAction("Сбросить",null,false){phoneF=0;sort=0;filter=null;query=""}
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    MiniAction(if(filtersOpen)"Скрыть" else "Фильтры",CinemaIcons.Swap,filtersOpen || phoneF!=0 || sort!=0){filtersOpen=!filtersOpen}
+                }
+            }
+            if(filtersOpen) item(key="filters2"){
+                FlowRow(Modifier.padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    FilterChip(s.fPhoneYes, phoneF == 1, { phoneF = if (phoneF == 1) 0 else 1 })
+                    FilterChip(s.fPhoneNo, phoneF == 2, { phoneF = if (phoneF == 2) 0 else 2 })
+                    listOf(s.fSortNew,s.fSortOld,s.fPriceDown,s.fPriceUp).forEachIndexed { i,label ->
+                        FilterChip(label,sort==i+1,{sort=if(sort==i+1)0 else i+1})
+                    }
                 }
             }
         }
@@ -263,7 +255,7 @@ internal fun SummaryCard(onFunPay: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(
             Modifier.fillMaxWidth().clip(heroShape)
-                .background(Brush.linearGradient(listOf(Color(0xFF533C98), Color(0xFF152653))))
+                .background(Brush.linearGradient(listOf(Color(0xFF254971), Color(0xFF11283E))))
                 .padding(20.dp),
         ) {
             Text(s.profit + " · за всё время", style = t.label, color = muted)

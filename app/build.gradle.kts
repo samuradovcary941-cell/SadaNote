@@ -19,8 +19,8 @@ android {
         applicationId = "com.sada.note"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 21
-        versionName = "2.2.0"
+        versionCode = 22
+        versionName = "2.3.0"
     }
 
     signingConfigs {

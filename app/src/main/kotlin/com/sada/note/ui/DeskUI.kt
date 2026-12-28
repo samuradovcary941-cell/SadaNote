@@ -1,5 +1,11 @@
 package com.sada.note.ui
+import androidx.compose.ui.draw.clip
 import kotlinx.coroutines.sync.withLock
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.*
@@ -22,7 +28,7 @@ import kotlinx.coroutines.*
 @Composable internal fun Small(s:String)=Text(s,style=Cinema.type.caption,color=Cinema.colors.textSecondary)
 @Composable internal fun Head(s:String)=Text(s,style=Cinema.type.title,color=Cinema.colors.text)
 internal object Privacy { var hidden by mutableStateOf(false) }
-@Composable internal fun SalesHome(go:(Int)->Unit,new:()->Unit){
+@Composable internal fun SalesHome(go:(Int)->Unit){
     val fp=LocalFunPay.current
     val d=desk(fp.activeId)
     val store=LocalStore.current
@@ -32,27 +38,57 @@ internal object Privacy { var hidden by mutableStateOf(false) }
     SideEffect{Privacy.hidden=hidden}
     val month=java.time.YearMonth.now().toString()
     val total=list.filter{it.dSold.startsWith(month)}.sumOf{store.money.profit(it)}
-    SurfaceCard {
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-            Head(if(hidden) "Прибыль скрыта" else "Месяц · "+money(total)+" $")
-            MiniAction(if(hidden)"Показать" else "Скрыть",null,false){
-                hidden=!hidden;Privacy.hidden=hidden;d.flag("private",hidden);com.sada.note.ChatWidget.draw(d.ctx)
+    val c=Cinema.colors
+    val t=Cinema.type
+    var stats by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val soldMonth=list.count { it.dSold.startsWith(month) }
+    val shape=RoundedCornerShape(20.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(
+        listOf(Color(0xFF233A68), Color(0xFF142642), Color(0xFF123B43))
+    )).padding(horizontal=16.dp,vertical=12.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)){
+                Text("Прибыль за месяц",style=t.caption,color=Color(0xFFC6D8F6))
+                Text(if(hidden)"•••• $" else money(total)+" $",style=t.headline,
+                    color=if(total<0 && !hidden) Color(0xFFFFBBAF) else Color.White)
+            }
+            IconCircle(if(hidden) CinemaIcons.Eye else CinemaIcons.EyeOff,
+                if(hidden)"Показать суммы" else "Скрыть суммы",{
+                    hidden=!hidden;Privacy.hidden=hidden;d.flag("private",hidden);com.sada.note.ChatWidget.draw(d.ctx)
+                },size=42.dp,tint=c.text)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+            Text("Продано за месяц  $soldMonth", style=t.caption,color=Color(0xFF95EBD5),modifier=Modifier.weight(1f))
+            Text("В продаже  "+store.accounts.count{it.status==Status.Listed},style=t.caption,color=Color.White)
+        }
+    }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        listOf("Поднять" to CinemaIcons.Upload,"Цены" to CinemaIcons.Swap,
+            "Чаты" to CinemaIcons.Chat,"Ответы" to CinemaIcons.Bolt).forEachIndexed { i,(label,icon) ->
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.surface)
+                .clickable { go(listOf(2,3,1,5)[i]) }.padding(vertical=9.dp),
+                horizontalAlignment=Alignment.CenterHorizontally){
+                Icon(icon,null,tint=c.accent,modifier=Modifier.size(21.dp))
+                Spacer(Modifier.height(4.dp))
+                Text(if(i==2 && fp.chats!=null && fp.unread>0) "Чаты · "+fp.unread else label,
+                    style=t.label,color=c.text,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
-        Small("Продано: ${list.size}  ·  В продаже: ${store.accounts.count{it.status==Status.Listed}}  ·  Чаты: ${if(fp.chats==null) "—" else fp.unread}")
-        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            MiniAction("Поднять",null,true){go(2)}
-            MiniAction("Цены",null,false){go(3)}
-            MiniAction("Чаты",null,false){go(1)}
-            MiniAction("Автоответ",null,false){go(5)}
-            MiniAction("+ Лот",null,false,new)
-        }
-        var events by remember(d){mutableStateOf(d.str("events"))}
-        LaunchedEffect(d){while(true){events=d.str("events");delay(5000)}}
-        MiniAction(if(open)"Свернуть" else "Журнал действий",null,false){open=!open}
-        if(!hidden) Small(events.lines().take(if(open)100 else 2).joinToString("\n").ifBlank{"Пока нет событий"})
     }
-    if(!hidden) SummaryCard({go(2)},Modifier.fillMaxWidth())
+    if(!hidden) {
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            SoftButton(if(stats)"Свернуть" else "Статистика",CinemaIcons.Chart,{stats=!stats;open=false},Modifier.weight(1f))
+            SoftButton(if(open)"Свернуть" else "Журнал",CinemaIcons.Calendar,{open=!open;stats=false},Modifier.weight(1f))
+        }
+        androidx.compose.animation.AnimatedVisibility(stats){ SummaryCard({go(2)},Modifier.fillMaxWidth()) }
+        if(open){
+            var events by remember(d){mutableStateOf(d.str("events"))}
+            LaunchedEffect(d){while(true){events=d.str("events");delay(5000)}}
+            SurfaceCard { Small(events.lines().take(100).joinToString("\n").ifBlank{"Пока нет событий"}) }
+        }
+    }
+
 }
 
 @Composable internal fun VaultTools(){

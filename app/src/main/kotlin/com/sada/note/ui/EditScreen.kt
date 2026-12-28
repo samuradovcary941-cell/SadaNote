@@ -308,90 +308,22 @@ fun EditScreen(accountId: String?, onClose: () -> Unit) {
                 .background(c.background)
                 .verticalScroll(rememberScrollState()),
         ) {
-            // ---- Hero: the photo blurred into an ambient backdrop, the avatar on top ----------
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(top + 220.dp)
-                    .clipToBounds(),
-            ) {
-                AccountArt(
-                    account,
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            if (GlassSupport.blur) renderEffect = BlurEffect(36.dp.toPx(), 36.dp.toPx(), TileMode.Clamp)
-                            alpha = if (c.isDark) 0.75f else 0.6f
-                            scaleX = 1.2f
-                            scaleY = 1.2f
-                        },
-                )
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(Brush.verticalGradient(0.3f to c.background.copy(alpha = if (GlassSupport.blur) 0.1f else 0.55f), 1f to c.background)),
-                )
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 6.dp)
-                        .entrance(0, key = accountId, distance = 40.dp),
-                ) {
-                    AccountArt(
-                        account,
-                        Modifier
-                            .size(124.dp)
-                            .bouncyClickable(pressedScale = 0.95f) { pickPhoto() }
-                            .clip(RoundedCornerShape(28.dp))
-                            .border(1.5.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(28.dp)),
-                    )
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .offset(x = 8.dp, y = 8.dp)
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(c.accent)
-                            .border(3.dp, c.background, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(CinemaIcons.Camera, s.pick, tint = c.onAccent, modifier = Modifier.size(19.dp))
-                    }
+            Row(Modifier.fillMaxWidth().padding(start=72.dp,end=16.dp,top=top+8.dp,bottom=12.dp),
+                verticalAlignment=Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (original == null && form.mailLogin.isBlank()) s.newAccount else account.name(s.acc),
+                        style=t.title,color=c.text,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    val p=store.money.profit(account)
+                    Text(if(Privacy.hidden) "•••• $" else s.profit+" · "+money(p)+" $",style=t.caption,
+                        color=if(p<0 && !Privacy.hidden)c.danger else c.sold)
+                }
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.size(52.dp).bouncyClickable { pickPhoto() }) {
+                    AccountArt(account,Modifier.fillMaxSize().clip(RoundedCornerShape(15.dp)))
+                    Icon(CinemaIcons.Camera,s.pick,tint=c.onAccent,modifier=Modifier.align(Alignment.BottomEnd)
+                        .size(23.dp).clip(CircleShape).background(c.accent).padding(4.dp))
                 }
             }
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 12.dp)
-                    .entrance(1, key = accountId),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    if (original == null && form.mailLogin.isBlank()) s.newAccount else account.name(s.acc),
-                    style = t.headline,
-                    color = c.text,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-                val p = store.money.profit(account)
-                Text("${s.profit}: ${if (p > 0) "+" else ""}${money(p)} $", style = t.label, color = if (p < 0) c.danger else c.sold)
-                if (form.img.isNotEmpty()) {
-                    Text(
-                        s.removePhoto,
-                        style = t.label,
-                        color = c.danger,
-                        modifier = Modifier
-                            .padding(top = 8.dp)
-                            .bouncyClickable { form = form.copy(img = "") }
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(c.danger.copy(alpha = 0.12f))
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                    )
-                }
-            }
-
             // ---- Tabs -----------------------------------------------------------------------
             Row(
                 Modifier
@@ -402,12 +334,12 @@ fun EditScreen(accountId: String?, onClose: () -> Unit) {
                     .padding(4.dp)
                     .entrance(2, key = accountId),
             ) {
-                listOf(s.tab1, s.tab2, s.tab3).forEachIndexed { i, label ->
+                listOf(s.tab1, s.tab2, if(s.tab1=="Основное") "Цена и даты" else s.tab3).forEachIndexed { i, label ->
                     val on = tab == i
                     val bg by animateFloatAsState(if (on) 1f else 0f, tween(200), label = "tabBg")
                     Text(
                         label,
-                        style = t.label.copy(fontSize = 14.sp),
+                        style = t.label.copy(fontSize = 13.sp),
                         color = if (on) c.onAccent else c.textSecondary,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -433,10 +365,13 @@ fun EditScreen(accountId: String?, onClose: () -> Unit) {
             ) { page ->
                 Column(
                     Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     when (page) {
-                        0 -> MainTab(form, { form = it }, wait0)
+                        0 -> {
+                            if(form.img.isNotEmpty()) SoftButton(s.removePhoto,CinemaIcons.Close,{form=form.copy(img="")},Modifier.fillMaxWidth())
+                            MainTab(form, { form = it }, wait0)
+                        }
                         1 -> DescriptionTab(
                             form = form,
                             onForm = { form = it },
@@ -474,7 +409,7 @@ fun EditScreen(accountId: String?, onClose: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (original != null) {
-                SoftButton(s.del, CinemaIcons.Trash, { askDelete = true }, Modifier.weight(1f), tint = c.danger, background = c.danger.copy(alpha = 0.14f))
+                IconCircle(CinemaIcons.Trash, s.del, { askDelete = true }, size=46.dp, tint=c.danger)
             }
             AccentButton(s.save, CinemaIcons.Check, ::save, Modifier.weight(1f))
         }
@@ -644,7 +579,10 @@ private fun DescriptionTab(
 
     val shortRu = Describe.short(account, store)
     val longRu = Describe.long(account, store)
+    var section by androidx.compose.runtime.saveable.rememberSaveable(accountId) { mutableIntStateOf(0) }
+    fun toggle(i:Int){ section=if(section==i) -1 else i }
     PhotoLot { d, review ->
+        section=0
         val reviewText = "Фулл обзор ссылка в описании"
         val translations = d.details + d.short + (reviewText to "Full review link in description")
         val selected = form.sp.toMutableList()
@@ -673,18 +611,18 @@ private fun DescriptionTab(
 
 
     // Lot parameters
-    SurfaceCard {
-        Text(s.lotTitle, style = t.title, color = c.text)
-        Spacer(Modifier.height(12.dp))
+    val filled=listOf(form.ot,form.lvl,form.rank,form.myth,form.wpn,form.kc,form.car).count{it.isNotBlank()}
+    EditorGroup(s.lotTitle,form.ot+" · "+filled+"/7",section==0,{toggle(0)}) {
         SelectField(s.lotType, form.ot, Describe.OFFER_TYPES, { onForm(form.copy(ot = it)) })
         Spacer(Modifier.height(12.dp))
-        SadaField(form.lvl, { v -> onForm(form.copy(lvl = v.filter(Char::isDigit))) }, label = s.lotLvl, keyboardType = KeyboardType.Number)
-        Spacer(Modifier.height(12.dp))
-        SelectField(s.lotRank, form.rank, Describe.RANKS, { onForm(form.copy(rank = it)) })
+        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            SadaField(form.lvl,{v->onForm(form.copy(lvl=v.filter(Char::isDigit)))},Modifier.weight(1f),label=s.lotLvl,keyboardType=KeyboardType.Number)
+            SelectField(s.lotRank,form.rank,Describe.RANKS,{onForm(form.copy(rank=it))},Modifier.weight(1f))
+        }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SelectField(s.lotMyth, form.myth, Describe.MYTHICS, { onForm(form.copy(myth = it)) }, Modifier.weight(1f))
-            SelectField(s.lotWpn, form.wpn, Describe.WEAPONS, { onForm(form.copy(wpn = it)) }, Modifier.weight(1f))
+            SelectField(if(s.tab1=="Основное") "Оружие UP" else s.lotWpn, form.wpn, Describe.WEAPONS, { onForm(form.copy(wpn = it)) }, Modifier.weight(1f))
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -694,7 +632,7 @@ private fun DescriptionTab(
     }
 
     // Short description
-    SurfaceCard {
+    EditorGroup(s.short,"${shortRu.length} / ${Describe.SHORT_MAX}",section==1,{toggle(1)}) {
         Label(s.dotLbl)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Describe.DOTS.forEach { d ->
@@ -730,7 +668,7 @@ private fun DescriptionTab(
     }
 
     // Long description
-    SurfaceCard {
+    EditorGroup(s.long,"UID · "+form.uid.ifBlank{"—"}+"   ·   "+form.lp.size+" поз.",section==2,{toggle(2)}) {
         CounterLabel(s.long, longRu.length, null)
         SadaField(form.uid, { v -> onForm(form.copy(uid = v.filter(Char::isDigit))) }, label = "UID", keyboardType = KeyboardType.Number)
         Spacer(Modifier.height(10.dp))
@@ -750,7 +688,8 @@ private fun DescriptionTab(
     }
 
     // Translation
-    SurfaceCard {
+    val pending=Describe.untranslated(account,store.dict).size
+    EditorGroup("English",if(pending>0)"Без перевода · $pending" else "Перевод и правка",section==3,{ toggle(3); if(pending==0) st.enOn=true }) {
         val missing = Describe.untranslated(account, store.dict).size
         SoftButton(
             if (st.translating) s.trBusy else s.trGo,
@@ -827,6 +766,22 @@ private fun DescriptionTab(
         }
     }
 
+    EditorGroup("Предпросмотр", "RU / EN · перед публикацией",section==4,{toggle(4)}) {
+        var english by remember { mutableStateOf(false) }
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            FilterChip("Русский",!english,{english=false})
+            FilterChip("English",english,{english=true})
+        }
+        Spacer(Modifier.height(10.dp))
+        if(english && pending>0) Small("Переведите оставшиеся фразы в разделе English · $pending")
+        val heading=Describe.short(account,store,english)
+        CounterLabel(s.short,heading.length,Describe.SHORT_MAX)
+        PreviewBox(heading)
+        Spacer(Modifier.height(10.dp))
+        Label(s.long)
+        PreviewBox(Describe.long(account,store,english))
+    }
+    SectionTitle("Публикация")
     // Pictures and delivery options: shared by FunPay publishing and the bot
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
         if (uris.isNotEmpty()) {
@@ -934,6 +889,25 @@ private fun ExtraTab(form: Form, onForm: (Form) -> Unit) {
             } else {
                 Spacer(Modifier.weight(1f))
             }
+        }
+    }
+}
+
+@Composable
+private fun EditorGroup(title:String, detail:String, expanded:Boolean, toggle:()->Unit, content:@Composable ()->Unit) {
+    val c=Cinema.colors
+    SurfaceCard {
+        Row(Modifier.fillMaxWidth().bouncyClickable(pressedScale=0.99f,onClick=toggle).heightIn(min=44.dp),
+            verticalAlignment=Alignment.CenterVertically){
+            Column(Modifier.weight(1f)){
+                Head(title)
+                Small(detail)
+            }
+            val angle by animateFloatAsState(if(expanded)270f else 90f,tween(180),label="section")
+            Icon(CinemaIcons.Chevron,null,tint=c.accent,modifier=Modifier.size(22.dp).graphicsLayer { rotationZ=angle })
+        }
+        AnimatedVisibility(expanded){
+            Column(Modifier.padding(top=12.dp)){content()}
         }
     }
 }

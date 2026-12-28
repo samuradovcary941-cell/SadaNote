@@ -169,6 +169,7 @@ internal class PhotoDraft(private val data:JSONObject) {
 internal fun PhotoLot(onApply:(PhotoDraft,Boolean)->Unit) {
     val ctx=LocalContext.current
     val scope=rememberCoroutineScope()
+    val lock=com.sada.note.security.LocalLock.current
     var pics by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var draft by remember { mutableStateOf<PhotoDraft?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -181,13 +182,12 @@ internal fun PhotoLot(onApply:(PhotoDraft,Boolean)->Unit) {
         }
     }
     SurfaceCard {
-        Head("Лот по фото")
         Small("До 40 скриншотов одного аккаунта · RU / EN")
         Spacer(Modifier.height(8.dp))
         if(busy) Small("Gemini распознаёт инвентарь… Оставайтесь на вкладке.")
-        else SoftButton("Создать лот по фото",null,{
+        else AccentButton("Создать лот по фото",CinemaIcons.Camera,{
             if(SecureStore.gemini(ctx).isBlank()) message="Добавьте ключ Gemini в настройках SadaNote"
-            else { message=""; picker.launch("image/*") }
+            else { message=""; lock.external=true; picker.launch("image/*") }
         },Modifier.fillMaxWidth())
         if(message.isNotBlank()) Small(message)
         draft?.let { d ->
@@ -198,11 +198,13 @@ internal fun PhotoLot(onApply:(PhotoDraft,Boolean)->Unit) {
             Small(d.details.keys.joinToString("\n"))
             Small("Заполнятся только пустые поля. Проверьте привязки на вкладке «Основное», ранг и уровни перед публикацией.")
             SoftButton(if(link) "✓ Фраза о ссылке на обзор" else "+ Фраза о ссылке на обзор",null,{link=!link},Modifier.fillMaxWidth())
-            SoftButton("Заполнить черновик",null,{
+            Spacer(Modifier.height(8.dp))
+            AccentButton("Заполнить черновик",null,{
                 onApply(d,link)
                 draft=null
                 message="Проверьте оба описания ниже. Для сохранения нажмите «Сохранить»."
             },Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
             SoftButton("Отменить",null,{draft=null},Modifier.fillMaxWidth())
         }
     }

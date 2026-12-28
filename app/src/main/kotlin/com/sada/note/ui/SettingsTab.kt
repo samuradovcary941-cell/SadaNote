@@ -72,7 +72,11 @@ fun SettingsTab(contentPadding: PaddingValues, onOpenSettings: () -> Unit, onOpe
     ) {
         Text(s.tabSettings, style = t.headline, color = c.text, modifier = Modifier.padding(start = 4.dp).entrance(0))
 
-        GeminiSettings()
+        SectionTitle(s.appearance, Modifier.padding(top = 4.dp).entrance(4))
+        SurfaceCard(Modifier.entrance(4), padding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)) {
+            ActionRow(CinemaIcons.Settings, s.appearance, hint = s.appearanceHint, chevron = true, onClick = onOpenSettings)
+        }
+
         // ---- Backup -------------------------------------------------------------------------------
         SectionTitle(s.bkTitle, Modifier.padding(top = 4.dp).entrance(1))
         SurfaceCard(Modifier.entrance(1), padding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)) {
@@ -115,6 +119,7 @@ fun SettingsTab(contentPadding: PaddingValues, onOpenSettings: () -> Unit, onOpe
 
         // ---- Descriptions ---------------------------------------------------------------------
         SectionTitle(s.descTitle, Modifier.padding(top = 4.dp).entrance(2))
+        GeminiSettings()
         SurfaceCard(Modifier.entrance(2), padding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)) {
             ActionRow(CinemaIcons.Translate, s.dictBtn, hint = s.dictHint + " · " + store.dict.size, chevron = true, onClick = onOpenDictionary)
         }
@@ -189,10 +194,7 @@ fun SettingsTab(contentPadding: PaddingValues, onOpenSettings: () -> Unit, onOpe
             }
         }
 
-        SectionTitle(s.appearance, Modifier.padding(top = 4.dp).entrance(4))
-        SurfaceCard(Modifier.entrance(4), padding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)) {
-            ActionRow(CinemaIcons.Settings, s.appearance, hint = s.appearanceHint, chevron = true, onClick = onOpenSettings)
-        }
+
     }
 
     if (askOff) {

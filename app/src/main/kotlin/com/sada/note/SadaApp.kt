@@ -400,40 +400,12 @@ private fun MainTabs(
             }
         }
 
-        // Add button floating above the solid navigation bar on the accounts tab.
-        AnimatedVisibility(
-            visible = tab == 0,
-            enter = scaleIn(spring(dampingRatio = 0.55f, stiffness = 420f)) + fadeIn(),
-            exit = scaleOut(tween(160)) + fadeOut(tween(160)),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .padding(end = 22.dp, bottom = GlassNavBarClearance - 6.dp),
-        ) {
-            Box(
-                Modifier
-                    .size(62.dp)
-                    .drawBehind {
-                        drawSoftShadow(Rect(0f, 0f, size.width, size.height), size.height / 2f, 12.dp.toPx(), c.shadow * 0.9f, offsetY = 4.dp.toPx())
-                    }
-                    .bouncyClickable(pressedScale = 0.88f) {
-                        haptics.confirm()
-                        onPush(Route.Edit(null))
-                    }
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(c.accent),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(CinemaIcons.Plus, s.addAccount, tint = c.onAccent, modifier = Modifier.size(28.dp))
-            }
-        }
-
         ToastHost(
             LocalToaster.current,
             Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = GlassNavBarClearance + 72.dp),
+                .padding(bottom = GlassNavBarClearance + 12.dp),
         )
 
         GlassNavBar(

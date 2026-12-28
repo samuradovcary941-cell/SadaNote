@@ -88,9 +88,25 @@ fun FunPayScreen(contentPadding: PaddingValues, onOpenSite: () -> Unit,jump:Int,
             AccountsCard(onOpenSite, Modifier.entrance(1))
             var panel by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
             LaunchedEffect(jump){if(jump>=0){panel=jump;consume()}}
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Управление", "Уведомления", "Автоответы", "Telegram").forEachIndexed { i, name ->
-                    FilterChip(name, panel == i, { panel = i })
+            Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+                val tabs=listOf("Поднятие" to CinemaIcons.Upload,"Уведомления" to CinemaIcons.Bell,
+                    "Автоответы" to CinemaIcons.Chat,"Telegram" to CinemaIcons.Send)
+                repeat(2){r->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        repeat(2){col->
+                            val i=r*2+col
+                            val active=panel==i
+                            val ink=if(active)c.onAccent else c.text
+                            Row(Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
+                                .background(if(active)c.accent else c.surfaceHigh)
+                                .bouncyClickable { panel=i }.padding(horizontal=10.dp,vertical=12.dp),
+                                verticalAlignment=Alignment.CenterVertically){
+                                Icon(tabs[i].second,null,tint=if(active)ink else c.accent,modifier=Modifier.size(18.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text(tabs[i].first,style=t.label,color=ink)
+                            }
+                        }
+                    }
                 }
             }
             when (panel) {

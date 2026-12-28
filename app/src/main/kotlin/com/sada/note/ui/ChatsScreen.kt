@@ -65,7 +65,7 @@ fun ChatsScreen(contentPadding: PaddingValues, onOpenChat: (String, String) -> U
     val t = Cinema.type
     val scope = rememberCoroutineScope()
 
-    var unreadOnly by remember(fp.activeId) { mutableStateOf(false) }
+    var inbox by remember(fp.activeId) { mutableStateOf(0) }
     var search by remember(fp.activeId) { mutableStateOf("") }
 
     LaunchedEffect(fp.connected, fp.activeId) {
@@ -101,7 +101,7 @@ fun ChatsScreen(contentPadding: PaddingValues, onOpenChat: (String, String) -> U
                         CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(12.dp))
                     }
-                    IconCircle(CinemaIcons.Refresh, null, { scope.launch { fp.refreshChats() } }, size = 44.dp, tint = c.textSecondary)
+                    IconCircle(CinemaIcons.Refresh, "Обновить чаты", { scope.launch { fp.refreshChats() } }, size = 44.dp, tint = c.textSecondary)
                 }
             }
         }
@@ -175,26 +175,20 @@ fun ChatsScreen(contentPadding: PaddingValues, onOpenChat: (String, String) -> U
         } else if (list.isEmpty() && fp.chatsError.isEmpty()) {
             item(key = "empty") { EmptyText(s.fpNoChats, Modifier.fillMaxWidth().padding(40.dp)) }
         } else {
+            val waiting=d.ctx.getSharedPreferences("waiting_"+d.id,0)
+            val pending=list.filter { waiting.getLong("since_"+it.id,0L)>0L }.map { it.id }.toSet()
             val filtered = list.filter { chat ->
-                (!unreadOnly || chat.unread) && (search.isBlank() || chat.name.contains(search.trim(), true) ||
+                (inbox==0 || (inbox==1 && chat.unread) || (inbox==2 && chat.id in pending)) && (search.isBlank() || chat.name.contains(search.trim(), true) ||
                     chat.text.contains(search.trim(), true))
             }.sortedByDescending { it.unread }
             item(key = "inbox_filters") {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(
-                            listOf(c.accent.copy(alpha = 0.20f), c.surfaceHigh)))
-                        .padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(fp.username.ifBlank { "FunPay" }, color = c.textSecondary, style = t.label)
-                            Text(if (fp.unread == 0) "Всё прочитано" else "Непрочитанные", color = c.text, style = t.title)
-                        }
-                        Text(fp.unread.toString(), color = c.accent, style = t.headline.copy(fontSize = 30.sp))
-                    }
-                    SadaField(search, { search = it }, placeholder = "Имя или последнее сообщение")
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip("Все · ${list.size}", !unreadOnly, { unreadOnly = false })
-                        FilterChip("Непрочитанные · ${fp.unread}", unreadOnly, { unreadOnly = true })
+                    SadaField(search, { search = it }, placeholder = "Имя или последнее сообщение",
+                        trailing=if(search.isEmpty()) null else { { IconCircle(CinemaIcons.Close,"Очистить",{search=""},size=40.dp) } })
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip("Все · ${list.size}", inbox==0, { inbox=0 })
+                        FilterChip("Ждут · ${pending.size}", inbox==2, { inbox=2 })
+                        FilterChip("Новые · ${fp.unread}", inbox==1, { inbox=1 })
                     }
                 }
             }

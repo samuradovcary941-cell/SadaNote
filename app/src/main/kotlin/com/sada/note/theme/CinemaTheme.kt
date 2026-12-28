@@ -69,20 +69,20 @@ data class CinemaColors(
 )
 
 fun cinemaColors(dark: Boolean, accent: Color): CinemaColors = if (dark) {
-    val effectiveAccent = if (accent == CinemaAccents.first()) Color(0xFFADBAFF) else accent.lighten(0.10f)
+    val effectiveAccent = if (accent == CinemaAccents.first()) Color(0xFF94C8FF) else accent.lighten(0.10f)
     CinemaColors(
         isDark = true,
-        background = Color(0xFF0B0E19),
-        surface = Color(0xFF161B2B),
-        surfaceHigh = Color(0xFF222B42),
+        background = Color(0xFF0C111B),
+        surface = Color(0xFF151E2D),
+        surfaceHigh = Color(0xFF202D40),
         text = Color(0xFFF2F5FC),
         textSecondary = Color(0xFFB2BFD3),
         textTertiary = Color(0xFF8797B0),
         accent = effectiveAccent,
         onAccent = onAccentFor(effectiveAccent),
-        divider = Color(0xFF333D56),
-        glassTint = Color(0xFF161B2B).copy(alpha = 0.38f),
-        glassTintSolid = Color(0xFF161B2B).copy(alpha = 0.94f),
+        divider = Color(0xFF2B394F),
+        glassTint = Color(0xFF151E2D).copy(alpha = 0.38f),
+        glassTintSolid = Color(0xFF151E2D).copy(alpha = 0.94f),
         glassPill = Color.White.copy(alpha = 0.09f),
         rimHighlight = 0.42f,
         rimBase = 0.10f,
@@ -98,12 +98,12 @@ fun cinemaColors(dark: Boolean, accent: Color): CinemaColors = if (dark) {
 } else {
     CinemaColors(
         isDark = false,
-        background = Color(0xFFF4F5FC),
+        background = Color(0xFFF4F7FB),
         surface = Color.White,
-        surfaceHigh = Color(0xFFEAEFFC),
+        surfaceHigh = Color(0xFFEBF0F7),
         text = Color(0xFF132038),
         textSecondary = Color(0xFF4D5E78),
-        textTertiary = Color(0xFF72839D),
+        textTertiary = Color(0xFF5D6E86),
         accent = accent,
         onAccent = onAccentFor(accent),
         divider = Color(0xFFD8E1EF),
@@ -140,12 +140,12 @@ fun cinemaType(): CinemaType {
     val font = androidx.compose.ui.text.font.FontFamily.SansSerif
     return CinemaType(
         display = TextStyle(fontFamily = font, fontWeight = FontWeight.ExtraBold, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.8).sp),
-        headline = TextStyle(fontFamily = font, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.4).sp),
+        headline = TextStyle(fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-0.4).sp),
         section = TextStyle(fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = (-0.2).sp),
         title = TextStyle(fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 21.sp),
-        body = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 22.sp),
-        caption = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, lineHeight = 17.sp),
-        label = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, lineHeight = 15.sp),
+        body = TextStyle(fontFamily = font, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 22.sp),
+        caption = TextStyle(fontFamily = font, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp),
+        label = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 17.sp),
         button = TextStyle(fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp),
         overline = TextStyle(fontFamily = font, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, letterSpacing = 1.4.sp),
     )

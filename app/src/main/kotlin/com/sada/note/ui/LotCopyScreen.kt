@@ -286,13 +286,14 @@ fun LotCopyScreen(contentPadding: PaddingValues) {
                     AccentButton(when {
                         loading -> "Изменить цены · загрузка…"
                         busy -> "Идёт обработка лотов…"
+                        lots.isEmpty() -> "Загрузить лоты"
                         else -> "Изменить цены по игре"
-                    }, null, {
+                    }, CinemaIcons.Swap, {
                         if (!busy && !loading) {
                             if (lots.isEmpty()) loadLots() else chooseGame = true
                         }
                     }, Modifier.fillMaxWidth())
-                    Text(source.name + " · " + if (lots.isEmpty()) "Сначала загрузите лоты" else "Вся игра или раздел · ± USD / %",
+                    Text(source.name + " · " + if (lots.isEmpty()) "Сначала загрузите лоты" else "Игра или раздел · изменить на сумму или %",
                         style=t.caption, color=c.textSecondary, modifier=Modifier.padding(top=4.dp))
                 }
             }

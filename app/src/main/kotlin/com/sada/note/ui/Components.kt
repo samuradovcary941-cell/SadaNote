@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -140,7 +141,7 @@ fun AccentButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier
             .bouncyClickable(pressedScale = 0.95f, onClick = onClick)
             .clip(RoundedCornerShape(14.dp))
             .background(c.accent)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .heightIn(min=44.dp).padding(horizontal = 10.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -148,7 +149,7 @@ fun AccentButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier
             Icon(icon, null, tint = c.onAccent, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = Cinema.type.button, color = c.onAccent, maxLines = 1)
+        Text(text, style = Cinema.type.button, color = c.onAccent, maxLines = 2, textAlign=androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -168,7 +169,7 @@ fun SoftButton(
             .clip(RoundedCornerShape(14.dp))
             .background(background)
             .border(1.dp, Cinema.colors.divider, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .heightIn(min=44.dp).padding(horizontal = 10.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -176,7 +177,7 @@ fun SoftButton(
             Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = Cinema.type.button, color = tint, maxLines = 1)
+        Text(text, style = Cinema.type.button, color = tint, maxLines = 2, textAlign=androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -217,9 +218,10 @@ fun SadaField(
 ) {
     val c = Cinema.colors
     val t = Cinema.type
+    var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Column(modifier) {
         if (label != null) {
-            Text(label, style = t.label, color = c.textSecondary, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+            Text(label, style = t.label, color = if(focused)c.accent else c.textSecondary, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             val shape = RoundedCornerShape(14.dp)
@@ -238,12 +240,13 @@ fun SadaField(
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = onDone?.let { f -> { f() } }),
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 50.dp)
+                    .heightIn(min = 46.dp)
                     .clip(shape)
                     .background(c.surfaceHigh)
-                    .border(1.dp, if (error) c.danger else c.divider, shape),
+                    .onFocusChanged { focused=it.isFocused }
+                    .border(if(focused)1.5.dp else 1.dp, when { error->c.danger;focused->c.accent;else->c.divider }, shape),
                 decorationBox = { inner ->
-                    Box(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), contentAlignment = Alignment.CenterStart) {
                         if (value.isEmpty() && placeholder.isNotEmpty()) {
                             Text(placeholder, style = t.body, color = c.textTertiary, maxLines = 1)
                         }
@@ -463,7 +466,7 @@ fun SelectField(label: String, value: String, options: List<String>, onSelect: (
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 50.dp)
+                .heightIn(min = 46.dp)
                 .bouncyClickable(pressedScale = 0.98f) { open = true }
                 .clip(RoundedCornerShape(14.dp))
                 .background(c.surfaceHigh)
@@ -514,7 +517,7 @@ fun DateField(label: String, value: String, onChange: (String) -> Unit, modifier
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 50.dp)
+                .heightIn(min = 46.dp)
                 .bouncyClickable(pressedScale = 0.98f) {
                     val d = com.sada.note.data.parseDay(value) ?: java.time.LocalDate.now()
                     android.app.DatePickerDialog(
