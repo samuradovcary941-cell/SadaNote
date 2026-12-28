@@ -72,6 +72,7 @@ fun SettingsTab(contentPadding: PaddingValues, onOpenSettings: () -> Unit, onOpe
     ) {
         Text(s.tabSettings, style = t.headline, color = c.text, modifier = Modifier.padding(start = 4.dp).entrance(0))
 
+        GeminiSettings()
         // ---- Backup -------------------------------------------------------------------------------
         SectionTitle(s.bkTitle, Modifier.padding(top = 4.dp).entrance(1))
         SurfaceCard(Modifier.entrance(1), padding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)) {

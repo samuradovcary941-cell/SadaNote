@@ -16,6 +16,8 @@ data class FpProfile(val id: String, val key: String, val name: String)
  * (Android Keystore), not as plain text.
  */
 object SecureStore {
+    fun gemini(ctx:Context)=prefs(ctx).getString("gemini",null).orEmpty()
+    fun setGemini(ctx:Context,s:String?)=prefs(ctx).edit().putString("gemini",s).apply()
     fun cloud(ctx:Context)=prefs(ctx).getString("cloud",null)
     fun setCloud(ctx:Context,s:String?)=prefs(ctx).edit().putString("cloud",s).apply()
     @Volatile

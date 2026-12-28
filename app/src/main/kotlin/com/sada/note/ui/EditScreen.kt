@@ -644,6 +644,33 @@ private fun DescriptionTab(
 
     val shortRu = Describe.short(account, store)
     val longRu = Describe.long(account, store)
+    PhotoLot { d, review ->
+        val reviewText = "Фулл обзор ссылка в описании"
+        val translations = d.details + d.short + (reviewText to "Full review link in description")
+        val selected = form.sp.toMutableList()
+        val details = form.lp.ifEmpty { d.details.keys.toList() }
+        if (selected.isEmpty()) {
+            val candidates = (if (review) listOf(reviewText) else emptyList()) + d.short.keys
+            for (phrase in candidates.distinct()) {
+                val proposed = selected + phrase
+                val ru = Describe.short(account.copy(sp = proposed), store)
+                val en = Describe.short(account.copy(sp = proposed.map { store.dict[it]?.ifBlank { null } ?: translations[it] ?: it }), store)
+                if (maxOf(ru.length,en.length) <= Describe.SHORT_MAX) selected.add(phrase)
+            }
+        }
+        store.putTranslations(translations.filterKeys { (it in selected || it in details) && store.dict[it].isNullOrBlank() })
+        val weapons = form.nw.ifBlank { d.nw }
+        val level = form.lvl.ifBlank { form.nl.ifBlank { d.lvl } }
+        onForm(form.copy(
+            sp = selected, lp = details, uid = form.uid.ifBlank { d.uid },
+            nw = weapons, nc = form.nc.ifBlank { d.nc }, nl = form.nl.ifBlank { level },
+            lvl = level, rank = form.rank.ifBlank { d.rank }, myth = form.myth.ifBlank { d.myth },
+            wpn = form.wpn.ifBlank { lotRange(weapons, Describe.WEAPONS) },
+            kc = form.kc.ifBlank { d.kc }, car = form.car.ifBlank { d.car }
+        ))
+        st.enOn = true
+    }
+
 
     // Lot parameters
     SurfaceCard {
