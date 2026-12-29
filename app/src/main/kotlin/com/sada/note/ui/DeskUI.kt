@@ -28,7 +28,7 @@ import kotlinx.coroutines.*
 @Composable internal fun Small(s:String)=Text(s,style=Cinema.type.caption,color=Cinema.colors.textSecondary)
 @Composable internal fun Head(s:String)=Text(s,style=Cinema.type.title,color=Cinema.colors.text)
 internal object Privacy { var hidden by mutableStateOf(false) }
-@Composable internal fun SalesHome(go:(Int)->Unit){
+@Composable internal fun SalesHome(go:(Int)->Unit,expanded:Boolean){
     val fp=LocalFunPay.current
     val d=desk(fp.activeId)
     val store=LocalStore.current
@@ -46,7 +46,7 @@ internal object Privacy { var hidden by mutableStateOf(false) }
     var customize by remember { mutableStateOf(false) }
     var order by remember(d){ mutableStateOf(d.str("layout","012").filter{it in "012"}.toList().distinct()) }
     val black=com.sada.note.theme.amoled
-    if(customize) SurfaceCard {
+    if(expanded && customize) SurfaceCard {
         Head("Главный экран")
         SwitchRow(null,"AMOLED","Чёрный фон",black.value){
             black.value=!black.value
@@ -64,7 +64,7 @@ internal object Privacy { var hidden by mutableStateOf(false) }
         }
         MiniAction("Готово",null,true){customize=false}
     }
-    order.forEach { block->key(block){ when(block){
+    order.filter{expanded || it=='0'}.forEach { block->key(block){ when(block){
     '0'->Column(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(
         listOf(Color(0xFF233A68), Color(0xFF142642), Color(0xFF123B43))
     )).padding(horizontal=16.dp,vertical=12.dp)) {
@@ -77,7 +77,7 @@ internal object Privacy { var hidden by mutableStateOf(false) }
             IconCircle(if(hidden) CinemaIcons.Eye else CinemaIcons.EyeOff,
                 if(hidden)"Показать суммы" else "Скрыть суммы",{
                     hidden=!hidden;Privacy.hidden=hidden;d.flag("private",hidden);com.sada.note.ChatWidget.draw(d.ctx)
-                },size=42.dp,tint=c.text)
+                },size=42.dp,tint=Color.White)
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
@@ -113,7 +113,7 @@ internal object Privacy { var hidden by mutableStateOf(false) }
 
     else->Unit
     };Unit } }
-    if(!customize) MiniAction("Настроить экран",null,false){customize=true}
+    if(expanded && !customize) MiniAction("Настроить экран",null,false){customize=true}
 }
 
 @Composable internal fun VaultTools(){
@@ -193,13 +193,13 @@ internal object Privacy { var hidden by mutableStateOf(false) }
     var result by remember{mutableStateOf("")}
     var translating by remember{mutableStateOf("")}
     val pick=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){photo=it}
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=10.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+    Column(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         val store=LocalStore.current
         InventoryTools(d.id,chat,store.links[chat]?.let(store::account))
         MiniAction(if(pin)"★ Открепить" else "Закрепить",null,pin){pin=!pin;d.flag("pin$chat",pin)}
         MiniAction(if(mute)"Разрешить автоответ" else "Без автоответа",null,mute){mute=!mute;d.flag("mute$chat",mute)}
-        MiniAction("Фото",null,false){pick.launch("image/*")}
-        MiniAction(if(draft.isBlank())"Перевести" else "Перевести черновик",null,false){translating=draft.ifBlank{latest}}
+        MiniAction("Фото",CinemaIcons.Camera,false){pick.launch("image/*")}
+        MiniAction(if(draft.isBlank())"Перевести" else "Перевести черновик",CinemaIcons.Translate,false){translating=draft.ifBlank{latest}}
     }
     if(result.isNotEmpty()) Row(Modifier.fillMaxWidth()){
         Text(result,modifier=Modifier.weight(1f).heightIn(max=85.dp).verticalScroll(rememberScrollState()),color=Cinema.colors.text)

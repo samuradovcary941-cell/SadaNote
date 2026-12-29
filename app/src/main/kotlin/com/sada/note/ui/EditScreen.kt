@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -370,8 +371,8 @@ fun EditScreen(accountId: String?, onClose: () -> Unit) {
                     when (page) {
                         0 -> {
                             if(form.img.isNotEmpty()) SoftButton(s.removePhoto,CinemaIcons.Close,{form=form.copy(img="")},Modifier.fillMaxWidth())
-                            AccessReview(account,original!=null && !dirty)
                             MainTab(form, { form = it }, wait0)
+                            if(original!=null) AccessReview(account,!dirty)
                         }
                         1 -> DescriptionTab(
                             form = form,
@@ -580,9 +581,8 @@ private fun DescriptionTab(
 
     val shortRu = Describe.short(account, store)
     val longRu = Describe.long(account, store)
-    var section by androidx.compose.runtime.saveable.rememberSaveable(accountId) { mutableIntStateOf(0) }
+    var section by androidx.compose.runtime.saveable.rememberSaveable(accountId) { mutableIntStateOf(-1) }
     fun toggle(i:Int){ section=if(section==i) -1 else i }
-    MarketEstimate(account)
     PhotoLot(account,st.botImages,{st.botImages=it}) { d, review ->
         section=0
         val reviewText = "Фулл обзор ссылка в описании"
@@ -785,6 +785,14 @@ private fun DescriptionTab(
         PreviewBox(Describe.long(account,store,english))
     }
     SectionTitle("Публикация")
+    var publishing by androidx.compose.runtime.saveable.rememberSaveable(accountId){mutableStateOf(false)}
+    SurfaceCard(padding=androidx.compose.foundation.layout.PaddingValues(horizontal=14.dp,vertical=2.dp)){
+        FoldTitle("Публикация",CinemaIcons.Upload,publishing,"Фото · "+st.botImages.size+"/10"){
+            if(!st.fpBusy)publishing=!publishing
+        }
+    }
+    if(publishing || st.fpBusy){
+    MarketEstimate(account)
     // Pictures and delivery options: shared by FunPay publishing and the bot
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
         if (uris.isNotEmpty()) {
@@ -813,6 +821,7 @@ private fun DescriptionTab(
     PublishCard(account, accountId, st, commitPending, onPublished)
 
     // Send to the bot
+    Fold("Экспорт для бота",CinemaIcons.Share){
     SurfaceCard {
         Text(s.botTitle, style = t.title, color = c.text)
         Text(s.botHint, style = t.caption, color = c.textSecondary, modifier = Modifier.padding(top = 4.dp))
@@ -855,6 +864,8 @@ private fun DescriptionTab(
         if (st.botMsg.isNotEmpty()) {
             Text(st.botMsg, style = t.caption, color = if (st.botMsg == s.botFill) c.danger else c.textSecondary, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
         }
+    }
+    }
     }
 }
 
@@ -899,18 +910,17 @@ private fun ExtraTab(form: Form, onForm: (Form) -> Unit) {
 @Composable
 private fun EditorGroup(title:String, detail:String, expanded:Boolean, toggle:()->Unit, content:@Composable ()->Unit) {
     val c=Cinema.colors
-    SurfaceCard {
-        Row(Modifier.fillMaxWidth().bouncyClickable(pressedScale=0.99f,onClick=toggle).heightIn(min=44.dp),
+    SurfaceCard(padding=androidx.compose.foundation.layout.PaddingValues(horizontal=14.dp,vertical=2.dp)) {
+        Row(Modifier.fillMaxWidth().bouncyClickable(pressedScale=0.99f,onClick=toggle).heightIn(min=48.dp),
             verticalAlignment=Alignment.CenterVertically){
-            Column(Modifier.weight(1f)){
-                Head(title)
-                Small(detail)
-            }
+            Text(title,style=Cinema.type.label,color=c.text,modifier=Modifier.weight(1f),maxLines=2,overflow=TextOverflow.Ellipsis)
+            Text(detail,style=Cinema.type.caption,color=c.textSecondary,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.widthIn(max=128.dp))
+            Spacer(Modifier.width(6.dp))
             val angle by animateFloatAsState(if(expanded)270f else 90f,tween(180),label="section")
-            Icon(CinemaIcons.Chevron,null,tint=c.accent,modifier=Modifier.size(22.dp).graphicsLayer { rotationZ=angle })
+            Icon(CinemaIcons.Chevron,null,tint=c.textSecondary,modifier=Modifier.size(17.dp).graphicsLayer { rotationZ=angle })
         }
         AnimatedVisibility(expanded){
-            Column(Modifier.padding(top=12.dp)){content()}
+            Column(Modifier.padding(top=6.dp,bottom=12.dp)){content()}
         }
     }
 }

@@ -84,6 +84,7 @@ fun AccountsScreen(
     var phoneF by rememberSaveable { mutableStateOf(0) }  // 0 any, 1 with a bound number, 2 without
     var sort by rememberSaveable { mutableStateOf(0) }    // 0 as stored, 1 newest, 2 oldest, 3 price down, 4 price up
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
+    var dashboard by rememberSaveable { mutableStateOf(false) }
     val all = store.accounts
     val q = query.trim().lowercase()
     val rows = all
@@ -110,15 +111,17 @@ fun AccountsScreen(
             .fillMaxSize()
             .statusBarsPadding(),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(key = "header") {
             Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).entrance(0),verticalAlignment=Alignment.CenterVertically){
                 Text("Sada Note",style=Cinema.type.headline,color=c.text,modifier=Modifier.weight(1f))
-                AccentButton("Аккаунт",CinemaIcons.Plus,newLot)
+                IconCircle(if(dashboard) CinemaIcons.Close else CinemaIcons.Chart,"Сводка и настройки",{dashboard=!dashboard},size=44.dp,tint=if(dashboard)c.accent else c.textSecondary)
+                Spacer(Modifier.width(8.dp))
+                IconCircle(CinemaIcons.Plus,"Добавить аккаунт",newLot,size=44.dp,tint=c.accent)
             }
         }
-        item(key = "summary") { Column(Modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){SalesHome(go)} }
+        item(key = "summary") { Column(Modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){SalesHome(go,dashboard)} }
         if (readyCount > 0) {
             item(key = "ready") {
                 ReadyBanner(readyCount, Modifier.animateItem().padding(horizontal = 16.dp)) { filter = Status.Wait.key }
@@ -126,7 +129,7 @@ fun AccountsScreen(
         }
         if (all.isNotEmpty()) {
             stickyHeader(key = "chips") {
-                val options = listOf<Pair<String?, String>>(null to s.all) + Status.entries.map { it.key to if(it==Status.Sold) "Архив продаж" else s.chip(it) }
+                val options = listOf<Pair<String?, String>>(null to s.all) + Status.entries.map { it.key to s.chip(it) }
                 LazyRow(
                     Modifier
                         .fillMaxWidth()
@@ -150,30 +153,17 @@ fun AccountsScreen(
         if (all.isNotEmpty()) {
             // Search and the extra filters: bound number and sorting by date or price.
             item(key = "search") {
-                SadaField(
-                    query,
-                    { query = it },
-                    Modifier.padding(horizontal = 16.dp),
-                    placeholder = "Почта, UID, телефон или скин",
-                    trailing = if (query.isNotEmpty()) {
-                        { IconCircle(CinemaIcons.Close, null, { query = "" }, size = 40.dp, tint = c.textSecondary) }
-                    } else {
-                        null
-                    },
-                )
-            }
-            item(key="filterMenu"){
                 Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
-                    Text("Аккаунты · "+rows.size,style=Cinema.type.title,color=c.text,modifier=Modifier.weight(1f))
-                    if(phoneF!=0 || sort!=0 || filter!=null || query.isNotEmpty()){
-                        MiniAction("Сбросить",null,false){phoneF=0;sort=0;filter=null;query=""}
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    MiniAction(if(filtersOpen)"Скрыть" else "Фильтры",CinemaIcons.Swap,filtersOpen || phoneF!=0 || sort!=0){filtersOpen=!filtersOpen}
+                    SadaField(query,{query=it},Modifier.weight(1f),placeholder="Поиск аккаунта",
+                        trailing=if(query.isNotEmpty()){{IconCircle(CinemaIcons.Close,"Очистить",{query=""},size=38.dp)}}else null)
+                    Spacer(Modifier.width(8.dp))
+                    IconCircle(CinemaIcons.Swap,"Фильтры и сортировка",{filtersOpen=!filtersOpen},
+                        size=44.dp,tint=if(filtersOpen || phoneF!=0 || sort!=0)c.accent else c.textSecondary)
                 }
             }
             if(filtersOpen) item(key="filters2"){
                 FlowRow(Modifier.padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    MiniAction("Сбросить",null,false){phoneF=0;sort=0;filter=null;query="";filtersOpen=false}
                     FilterChip(s.fPhoneYes, phoneF == 1, { phoneF = if (phoneF == 1) 0 else 1 })
                     FilterChip(s.fPhoneNo, phoneF == 2, { phoneF = if (phoneF == 2) 0 else 2 })
                     listOf(s.fSortNew,s.fSortOld,s.fPriceDown,s.fPriceUp).forEachIndexed { i,label ->
@@ -355,6 +345,26 @@ fun AccountCard(account: Account, onClick: () -> Unit, modifier: Modifier = Modi
         }
     }
 
+    var details by rememberSaveable(account.id){mutableStateOf(false)}
+    if(!details){
+        Row(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface)
+            .bouncyClickable(pressedScale=0.99f,onClick=onClick).padding(start=10.dp,end=4.dp,top=10.dp,bottom=10.dp),
+            verticalAlignment=Alignment.CenterVertically){
+            AccountArt(account,Modifier.size(48.dp).clip(RoundedCornerShape(12.dp))){}
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)){
+                Text(account.name(s.acc),style=t.label,color=c.text,maxLines=1,overflow=TextOverflow.Ellipsis)
+                Spacer(Modifier.height(4.dp))
+                Text(statusText,style=t.caption,color=color,maxLines=1,overflow=TextOverflow.Ellipsis)
+            }
+            if(!Privacy.hidden && account.price>0){
+                Spacer(Modifier.width(6.dp))
+                Text(money(account.price)+" $",style=t.label,color=c.text,maxLines=1)
+            }
+            IconCircle(CinemaIcons.Chevron,"Подробнее",{details=true},size=40.dp,tint=c.textSecondary)
+        }
+        return
+    }
     Row(
         modifier
             .fillMaxWidth()
@@ -446,6 +456,7 @@ fun AccountCard(account: Account, onClick: () -> Unit, modifier: Modifier = Modi
                 }
                 CopyMini(s.qShort) { Describe.short(account, store) }
                 CopyMini(s.qLong) { Describe.long(account, store) }
+                MiniAction("Свернуть",null,false){details=false}
             }
         }
     }

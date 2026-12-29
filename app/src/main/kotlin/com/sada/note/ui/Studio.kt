@@ -101,7 +101,7 @@ private fun cover(ctx:Context,dir:File,photos:List<Uri>,level:String):Uri{
     b?.let{Image(it.asImageBitmap(),"Фото лота",m)} ?: Spacer(m)
 }
 
-@Composable internal fun Studio(account:Account,chosen:List<Uri>,change:(List<Uri>)->Unit,busy:Boolean,scan:(List<Uri>)->Unit){
+@Composable internal fun Studio(account:Account,chosen:List<Uri>,change:(List<Uri>)->Unit,busy:Boolean,onLoading:(Boolean)->Unit,scan:(List<Uri>)->Unit){
     val ctx=LocalContext.current
     val lock=com.sada.note.security.LocalLock.current
     val dir=remember(account.id){album(ctx,account.id)}
@@ -115,7 +115,7 @@ private fun cover(ctx:Context,dir:File,photos:List<Uri>,level:String):Uri{
     fun reload(){files=dir.listFiles().orEmpty().filter{it.extension=="jpg"}.sortedByDescending{it.lastModified()}}
     LaunchedEffect(dir){reload()}
     fun work(isCover:Boolean=false,task:suspend ()->List<Uri>){
-        loading=true
+        loading=true;onLoading(true)
         scope.launch{
             try{
                 val result=withContext(Dispatchers.IO){task()}.distinct()
@@ -123,7 +123,7 @@ private fun cover(ctx:Context,dir:File,photos:List<Uri>,level:String):Uri{
                 status=if(isCover)"Обложка стала первым фото. Проверьте подборку." else "Добавлено в анализ: "+result.size
             }catch(e:CancellationException){throw e}
             catch(_:Exception){status="Не удалось обработать файл. Проверьте формат и свободное место."}
-            finally{reload();loading=false}
+            finally{reload();loading=false;onLoading(false)}
         }
     }
     val images=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()){list->

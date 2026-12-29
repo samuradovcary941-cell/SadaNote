@@ -68,17 +68,15 @@ fun SettingsTab(contentPadding: PaddingValues, onOpenSettings: () -> Unit, onOpe
             .verticalScroll(rememberScrollState())
             .padding(contentPadding)
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(s.tabSettings, style = t.headline, color = c.text, modifier = Modifier.padding(start = 4.dp).entrance(0))
 
-        SectionTitle(s.appearance, Modifier.padding(top = 4.dp).entrance(4))
         SurfaceCard(Modifier.entrance(4), padding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)) {
             ActionRow(CinemaIcons.Settings, s.appearance, hint = s.appearanceHint, chevron = true, onClick = onOpenSettings)
         }
 
         // ---- Backup -------------------------------------------------------------------------------
-        SectionTitle(s.bkTitle, Modifier.padding(top = 4.dp).entrance(1))
         SurfaceCard(Modifier.entrance(1), padding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)) {
             val last = if (store.lastBackup == 0L) s.bkNever else java.text.DateFormat.getDateInstance(
                 java.text.DateFormat.MEDIUM,
@@ -96,7 +94,7 @@ fun SettingsTab(contentPadding: PaddingValues, onOpenSettings: () -> Unit, onOpe
         }
 
         // ---- Money and waiting period ---------------------------------------------------------
-        SectionTitle(s.calcTitle, Modifier.padding(top = 4.dp).entrance(1))
+        Fold(s.calcTitle,CinemaIcons.Chart){
         SurfaceCard(Modifier.entrance(1)) {
             val m = store.money
             SettingRow(s.rateLbl, null) {
@@ -118,14 +116,16 @@ fun SettingsTab(contentPadding: PaddingValues, onOpenSettings: () -> Unit, onOpe
         }
 
         // ---- Descriptions ---------------------------------------------------------------------
-        SectionTitle(s.descTitle, Modifier.padding(top = 4.dp).entrance(2))
+        }
+        Fold(s.descTitle,CinemaIcons.Translate,"Gemini"){
         GeminiSettings()
         SurfaceCard(Modifier.entrance(2), padding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)) {
             ActionRow(CinemaIcons.Translate, s.dictBtn, hint = s.dictHint + " · " + store.dict.size, chevron = true, onClick = onOpenDictionary)
         }
 
         // ---- Sign-in protection ---------------------------------------------------------------
-        SectionTitle(s.protect, Modifier.padding(top = 4.dp).entrance(3))
+        }
+        Fold(s.protect,CinemaIcons.Shield,if(store.locked)"Включена" else ""){
         SurfaceCard(Modifier.entrance(3)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val tint by animateColorAsState(if (store.locked) c.sold else c.textTertiary, label = "pinTint")
@@ -195,6 +195,7 @@ fun SettingsTab(contentPadding: PaddingValues, onOpenSettings: () -> Unit, onOpe
         }
 
 
+        }
     }
 
     if (askOff) {

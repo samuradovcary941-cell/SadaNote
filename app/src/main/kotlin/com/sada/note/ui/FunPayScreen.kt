@@ -85,7 +85,9 @@ fun FunPayScreen(contentPadding: PaddingValues, onOpenSite: () -> Unit,jump:Int,
         if (!fp.connected) {
             ConnectCard(Modifier.entrance(1))
         } else {
-            AccountsCard(onOpenSite, Modifier.entrance(1))
+            Fold("Профили",CinemaIcons.Store,fp.username){
+                AccountsCard(onOpenSite, Modifier.entrance(1))
+            }
             var panel by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
             LaunchedEffect(jump){if(jump>=0){panel=jump;consume()}}
             Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -111,11 +113,19 @@ fun FunPayScreen(contentPadding: PaddingValues, onOpenSite: () -> Unit,jump:Int,
             }
             when (panel) {
                 0 -> {
-                    BackgroundCard(Modifier.entrance(2))
-                    RaiseCard(Modifier.entrance(3))
+                    RaiseCard(Modifier.entrance(2))
+                    Fold("Фоновая работа",CinemaIcons.Bell,if(fp.serviceOn)"Вкл." else "Выкл."){
+                        BackgroundCard(Modifier.entrance(3))
+                    }
                 }
                 1 -> SmartAlertsCard(fp.activeId)
-                2 -> { AwayOptions(fp.activeId); ReplyEditor(fp.activeId); AwayReplyCard(fp.activeId) }
+                2 -> {
+                    Fold("Автоответчик",CinemaIcons.Chat){
+                        AwayReplyCard(fp.activeId)
+                    }
+                    Fold("Инвентарь и расписание",CinemaIcons.Calendar){ AwayOptions(fp.activeId) }
+                    Fold("Шаблоны",CinemaIcons.Pencil){ ReplyEditor(fp.activeId) }
+                }
                 else -> TelegramCard(Modifier.entrance(2))
             }
         }

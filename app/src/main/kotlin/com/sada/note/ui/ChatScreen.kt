@@ -181,13 +181,24 @@ fun ChatScreen(chatId: String, chatName: String, onBack: () -> Unit, onOpenAccou
             .navigationBarsPadding()
             .imePadding(),
     ) {
+        var panel by remember(profile,chatId){mutableStateOf(0)}
+        val linkedAccount = store.links[chatId]?.let(store::account)
+        val keyboard=androidx.compose.ui.platform.LocalFocusManager.current
+        fun showPanel(which:Int){keyboard.clearFocus();panel=which}
         // Top bar
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconCircle(CinemaIcons.Back, core.back, onBack, size = 44.dp)
             Spacer(Modifier.width(12.dp))
-            BuyerAvatar(chatName.ifBlank { chatId }, fp.chats?.find { it.id==chatId }?.avatar.orEmpty(),true)
-            Spacer(Modifier.width(9.dp))
-            Text(chatName.ifBlank { chatId }, style = t.section, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Row(Modifier.weight(1f).bouncyClickable{showPanel(1)},verticalAlignment=Alignment.CenterVertically){
+                BuyerAvatar(chatName.ifBlank { chatId }, fp.chats?.find { it.id==chatId }?.avatar.orEmpty(),true)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)){
+                    Text(chatName.ifBlank { chatId },style=t.title,color=c.text,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    Text(linkedAccount?.let{"Аккаунт №"+it.num+" · Заказы"} ?: "Покупатель и заказы",
+                        style=t.caption,color=c.textSecondary,maxLines=1,overflow=TextOverflow.Ellipsis)
+                }
+                Icon(CinemaIcons.Chevron,"Покупатель и заказы",tint=c.textSecondary,modifier=Modifier.size(17.dp))
+            }
             if (fp.botReady) {
                 IconCircle(CinemaIcons.Send, s.fpToTg, {
                     val last = messages?.lastOrNull { !it.mine } ?: return@IconCircle
@@ -199,8 +210,13 @@ fun ChatScreen(chatId: String, chatName: String, onBack: () -> Unit, onOpenAccou
                 }, size = 44.dp, tint = c.textSecondary)
             }
         }
-        ProductCard(chatId, product, productError, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-        LinkedAccount(chatId, onOpenAccount, Modifier.padding(horizontal = 16.dp))
+        if(panel==1) SadaDialog("Покупатель",{panel=0},content={
+            Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                ProductCard(chatId,product,productError,Modifier.fillMaxWidth())
+                LinkedAccount(chatId,{panel=0;onOpenAccount(it)},Modifier.fillMaxWidth())
+                BuyerPanel(desk(profile),chatId,chatName,product,messages.orEmpty(),linkedAccount?.price){text=it;panel=0}
+            }
+        }){SoftButton("Закрыть",null,{panel=0},Modifier.fillMaxWidth())}
 
         // Messages
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -222,21 +238,21 @@ fun ChatScreen(chatId: String, chatName: String, onBack: () -> Unit, onOpenAccou
             Text(note.ifEmpty { error }, style = t.caption, color = c.textSecondary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         }
 
-        // Quick replies: login details of the linked account first, then the ready answers.
-        val linkedAccount = store.links[chatId]?.let(store::account)
+        if(panel==2) SadaDialog("Ответы",{panel=0},content={
+            Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
         val incoming = messages?.lastOrNull()?.takeIf { !it.mine && it.text.isNotBlank() && (it.authorId ?: 0L) > 0L }
-        if (incoming != null && text.isBlank() && !sending) {
+        if (incoming != null && !sending) {
             val raw=remember(profile){ ctx.getSharedPreferences("ideas",0).getString(profile,"[]")!! }
             val ideas = remember(incoming.text,raw,chatName) { suggestions(raw,incoming.text,chatName) }
-            Column(Modifier.padding(horizontal = 10.dp).fillMaxWidth().animateContentSize().heightIn(max=124.dp).verticalScroll(rememberScrollState())
+            Column(Modifier.padding(horizontal = 10.dp).fillMaxWidth().animateContentSize()
                 .clip(RoundedCornerShape(18.dp)).background(c.accent.copy(alpha = 0.10f))
                 .padding(horizontal = 14.dp, vertical = 10.dp)) {
-                InventorySuggestions(profile,chatId,linkedAccount,messages.orEmpty(),onOpenAccount,{text=it},{load()})
+                InventorySuggestions(profile,chatId,linkedAccount,messages.orEmpty(),{panel=0;onOpenAccount(it)},{text=it;panel=0},{load()})
                 Text("Варианты ответа", style = t.label, color = c.accent)
                 ideas.forEach { idea ->
                     Text(idea, style = t.body, color = c.text,
                         modifier = Modifier.fillMaxWidth().bouncyClickable(pressedScale = 0.98f) {
-                            text = idea
+                            text = idea; panel=0
                             note = ""
                         }.padding(vertical = 6.dp))
                 }
@@ -248,36 +264,29 @@ fun ChatScreen(chatId: String, chatName: String, onBack: () -> Unit, onOpenAccou
             }
             TEMPLATES.forEach { add(it to it) }
         }
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(vertical = 6.dp),
-        ) {
-            items(quick) { (label, body) ->
-                Text(
-                    label,
-                    style = t.label.copy(fontSize = 12.sp),
-                    color = c.text,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .widthIn(max = 220.dp)
-                        .bouncyClickable(pressedScale = 0.92f) { text = body; note = "" }
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(c.surfaceHigh)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+        Small("Быстрые ответы")
+        quick.forEach{(label,body)->
+            Text(label,style=t.body,color=c.text,modifier=Modifier.fillMaxWidth().bouncyClickable {
+                text=body;note="";panel=0
+            }.padding(vertical=10.dp))
         }
-        BuyerPanel(desk(profile),chatId,chatName,product,messages.orEmpty(),store.links[chatId]?.let(store::account)?.price){ text=it }
-        ChatTools(desk(profile),chatId,messages?.lastOrNull{!it.mine && (it.authorId ?: 0L)>0L}?.text.orEmpty(),text,{text=it},{load()})
-        // Input
-        Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp), verticalAlignment = Alignment.Bottom) {
-            SadaField(text, { text = it; note = "" }, Modifier.weight(1f), placeholder = s.chMessage, singleLine = false)
+        BuyerPanel(desk(profile),chatId,chatName,product,messages.orEmpty(),linkedAccount?.price){text=it;panel=0}
+            }
+        }){SoftButton("Закрыть",null,{panel=0},Modifier.fillMaxWidth())}
+        if(panel==3) SadaDialog("Действия",{panel=0},content={
+            Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())){
+                ChatTools(desk(profile),chatId,messages?.lastOrNull{!it.mine && (it.authorId ?: 0L)>0L}?.text.orEmpty(),text,{text=it;panel=0},{load();panel=0})
+            }
+        }){SoftButton("Закрыть",null,{panel=0},Modifier.fillMaxWidth())}
+        Row(Modifier.padding(start=8.dp,end=12.dp,top=5.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
+            IconCircle(CinemaIcons.Plus,"Действия",{showPanel(3)},size=42.dp,tint=c.textSecondary)
+            IconCircle(CinemaIcons.Bolt,"Ответы",{showPanel(2)},size=42.dp,tint=c.accent)
+            Spacer(Modifier.width(6.dp))
+            SadaField(text, { text = it; note = "" }, Modifier.weight(1f).heightIn(max=120.dp), placeholder = s.chMessage, singleLine = false)
             Spacer(Modifier.width(8.dp))
             Box(
                 Modifier
-                    .size(50.dp)
+                    .size(46.dp)
                     .bouncyClickable(pressedScale = 0.85f, onClick = ::send)
                     .clip(RoundedCornerShape(14.dp))
                     .background(if (text.isBlank()) c.surfaceHigh else c.accent),

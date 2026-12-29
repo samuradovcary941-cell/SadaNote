@@ -495,13 +495,20 @@ internal fun PhotoLot(account:com.sada.note.data.Account,chosen:List<Uri>,change
     var deep by remember{mutableStateOf(false)}
     var editing by remember{mutableStateOf("")}
     var usePhotos by remember{mutableStateOf(true)}
-    SurfaceCard {
+    var importing by remember{mutableStateOf(false)}
+    var showing by androidx.compose.runtime.saveable.rememberSaveable(account.id){mutableStateOf(false)}
+    SurfaceCard(padding=PaddingValues(horizontal=14.dp,vertical=2.dp)){
+        FoldTitle("Фото и видео",CinemaIcons.Camera,showing,"ИИ · Галерея"){
+            if(!busy && !importing)showing=!showing
+        }
+    }
+    if(showing || busy) SurfaceCard {
         Small("До 40 скриншотов одного аккаунта · RU / EN")
         Spacer(Modifier.height(8.dp))
         if(!busy && draft==null) SwitchRow(CinemaIcons.Search,"Сравнить с каталогом","MadTamizha · дополнительные запросы Gemini",online){online=!online}
         if(!busy && draft==null) SwitchRow(null,"Поиск пропущенных предметов","Дополнительный проход по тем же кадрам",deep){deep=!deep}
         if(busy) Small(status+" · не закрывайте вкладку")
-        if(draft==null) Studio(account,chosen,change,busy){list->
+        if(draft==null) Studio(account,chosen,change,busy,{importing=it}){list->
             if(SecureStore.gemini(ctx).isBlank()) message="Добавьте ключ Gemini в настройках SadaNote"
             else {message="";pics=list}
         }
@@ -555,6 +562,7 @@ internal fun PhotoLot(account:com.sada.note.data.Account,chosen:List<Uri>,change
                 val checked=d.excluding(skipped)
                 checked.evidence.forEach{(line,file)->com.sada.note.funpay.InventoryReply.save(ctx,account.id,line,file,false)}
                 onApply(checked,link)
+                showing=false
                 draft=null
                 message="Проверьте оба описания ниже. Для сохранения нажмите «Сохранить»."
             },Modifier.fillMaxWidth())
