@@ -13,6 +13,7 @@
 
     <!-- Lets the app open FunPay in the browser on Android 11+. -->
     <queries>
+        <package android:name="com.tencent.ig" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />

@@ -370,6 +370,7 @@ fun EditScreen(accountId: String?, onClose: () -> Unit) {
                     when (page) {
                         0 -> {
                             if(form.img.isNotEmpty()) SoftButton(s.removePhoto,CinemaIcons.Close,{form=form.copy(img="")},Modifier.fillMaxWidth())
+                            AccessReview(account,original!=null && !dirty)
                             MainTab(form, { form = it }, wait0)
                         }
                         1 -> DescriptionTab(
