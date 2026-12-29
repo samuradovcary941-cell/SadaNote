@@ -43,7 +43,29 @@ internal object Privacy { var hidden by mutableStateOf(false) }
     var stats by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val soldMonth=list.count { it.dSold.startsWith(month) }
     val shape=RoundedCornerShape(20.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(
+    var customize by remember { mutableStateOf(false) }
+    var order by remember(d){ mutableStateOf(d.str("layout","012").filter{it in "012"}.toList().distinct()) }
+    val black=com.sada.note.theme.amoled
+    if(customize) SurfaceCard {
+        Head("Главный экран")
+        SwitchRow(null,"AMOLED","Чёрный фон",black.value){
+            black.value=!black.value
+            d.ctx.getSharedPreferences("screen",0).edit().putBoolean("black",black.value).apply()
+        }
+        fun save(v:List<Char>){order=v;d.set("layout",v.joinToString(""))}
+        (order+"012".filter{it !in order}.toList()).forEach { k->
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Text(listOf("Прибыль","Действия","Статистика")[k-'0'],Modifier.weight(1f),color=c.text)
+                val i=order.indexOf(k)
+                if(i>0) MiniAction("↑",null,false){save(order.toMutableList().apply{add(i-1,removeAt(i))})}
+                if(i>=0 && i<order.lastIndex) MiniAction("↓",null,false){save(order.toMutableList().apply{add(i+1,removeAt(i))})}
+                MiniAction(if(i<0)"+" else "−",null,i<0){save(if(i<0)order+k else order-k)}
+            }
+        }
+        MiniAction("Готово",null,true){customize=false}
+    }
+    order.forEach { block->key(block){ when(block){
+    '0'->Column(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(
         listOf(Color(0xFF233A68), Color(0xFF142642), Color(0xFF123B43))
     )).padding(horizontal=16.dp,vertical=12.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
@@ -63,7 +85,7 @@ internal object Privacy { var hidden by mutableStateOf(false) }
             Text("В продаже  "+store.accounts.count{it.status==Status.Listed},style=t.caption,color=Color.White)
         }
     }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+    '1'->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
         listOf("Поднять" to CinemaIcons.Upload,"Цены" to CinemaIcons.Swap,
             "Чаты" to CinemaIcons.Chat,"Ответы" to CinemaIcons.Bolt).forEachIndexed { i,(label,icon) ->
             Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.surface)
@@ -76,7 +98,7 @@ internal object Privacy { var hidden by mutableStateOf(false) }
             }
         }
     }
-    if(!hidden) {
+    '2'->if(!hidden) {
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             SoftButton(if(stats)"Свернуть" else "Статистика",CinemaIcons.Chart,{stats=!stats;open=false},Modifier.weight(1f))
             SoftButton(if(open)"Свернуть" else "Журнал",CinemaIcons.Calendar,{open=!open;stats=false},Modifier.weight(1f))
@@ -89,6 +111,9 @@ internal object Privacy { var hidden by mutableStateOf(false) }
         }
     }
 
+    else->Unit
+    };Unit } }
+    if(!customize) MiniAction("Настроить экран",null,false){customize=true}
 }
 
 @Composable internal fun VaultTools(){
@@ -153,7 +178,6 @@ internal object Privacy { var hidden by mutableStateOf(false) }
     val fp=LocalFunPay.current
     var pin by remember{mutableStateOf(d.on("pin$chat"))}
     var mute by remember{mutableStateOf(d.on("mute$chat"))}
-    var note by remember{mutableStateOf(d.str("note$chat"))}
     var edit by remember{mutableStateOf(false)}
     var photo by remember{mutableStateOf<android.net.Uri?>(null)}
     var result by remember{mutableStateOf("")}
@@ -161,12 +185,10 @@ internal object Privacy { var hidden by mutableStateOf(false) }
     val pick=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){photo=it}
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=10.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
         MiniAction(if(pin)"★ Открепить" else "Закрепить",null,pin){pin=!pin;d.flag("pin$chat",pin)}
-        MiniAction(if(note.isEmpty())"Заметка" else "Есть заметка",null,false){edit=!edit}
         MiniAction(if(mute)"Разрешить автоответ" else "Без автоответа",null,mute){mute=!mute;d.flag("mute$chat",mute)}
         MiniAction("Фото",null,false){pick.launch("image/*")}
         MiniAction(if(draft.isBlank())"Перевести" else "Перевести черновик",null,false){translating=draft.ifBlank{latest}}
     }
-    if(edit) SadaField(note,{note=it;d.set("note$chat",it)},Modifier.fillMaxWidth(),label="Личная заметка",singleLine=false)
     if(result.isNotEmpty()) Row(Modifier.fillMaxWidth()){
         Text(result,modifier=Modifier.weight(1f).heightIn(max=85.dp).verticalScroll(rememberScrollState()),color=Cinema.colors.text)
         MiniAction("Вставить",null,false){insert(result);result=""}

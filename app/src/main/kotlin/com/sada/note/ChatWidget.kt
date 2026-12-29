@@ -33,11 +33,12 @@ class ChatWidget:AppWidgetProvider(){
             }
             val d=com.sada.note.funpay.Desk(ctx,active.orEmpty())
             val sold=com.sada.note.data.Store.get(ctx).accounts.filter{it.status==com.sada.note.data.Status.Sold && it.dSold==com.sada.note.data.today()}
-            val total=if(d.on("private")) "•••" else com.sada.note.data.money(sold.sumOf{it.price})+" $"
-            val next=FunPayHub.get(ctx).raiseUntil.values.minOrNull()
+            val total=if(d.on("private")) "•••" else com.sada.note.data.money(sold.sumOf{com.sada.note.data.Store.get(ctx).money.profit(it)})+" $"
+            val next=FunPayHub.get(ctx).raiseUntil.values.filter{it>System.currentTimeMillis()}.minOrNull()
             val timer=next?.let{java.text.SimpleDateFormat("HH:mm",java.util.Locale.ROOT).format(java.util.Date(it))} ?: "—"
-            v.setTextViewText(R.id.desk_today,"Сегодня $total · Поднять $timer")
-            v.setTextViewText(R.id.desk_last,if(d.on("preview") && active==p.getString("owner","")) p.getString("last","") else "")
+            v.setTextViewText(R.id.desk_today,"Прибыль $total  ·  Продаж ${sold.size}")
+            v.setTextViewText(R.id.raise_time,"Ближайшее поднятие  ·  $timer")
+            v.setTextViewText(R.id.desk_last,if(!d.on("private") && d.on("preview") && active==p.getString("owner","")) p.getString("last","") else "")
             val i=Intent(ctx,MainActivity::class.java).putExtra(FunPayService.EXTRA_CHAT_ID,"")
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             v.setOnClickPendingIntent(R.id.chat_panel,PendingIntent.getActivity(ctx,901,i,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))

@@ -1,5 +1,7 @@
 package com.sada.note.ui
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -213,11 +215,23 @@ private fun ChatListRow(chat: ChatItem, modifier: Modifier, onClick: () -> Unit)
     val since=d.ctx.getSharedPreferences("waiting_"+d.id,0).getLong("since_"+chat.id,0)
     var now by remember{mutableStateOf(System.currentTimeMillis())}
     LaunchedEffect(since){while(since>0){delay(30000);now=System.currentTimeMillis()}}
+    var actions by remember(chat.id){mutableStateOf(false)}
+    if(actions) Row(Modifier.fillMaxWidth(),horizontalArrangement=androidx.compose.foundation.layout.Arrangement.SpaceEvenly){
+        MiniAction(if(d.on("pin"+chat.id))"Открепить" else "Закрепить",null,true){d.flag("pin"+chat.id,!d.on("pin"+chat.id));actions=false}
+        MiniAction(if(d.on("mute"+chat.id))"Вкл. автоответ" else "Без автоответа",null,false){d.flag("mute"+chat.id,!d.on("mute"+chat.id));actions=false}
+        MiniAction("×",null,false){actions=false}
+    }
     val name = (if(d.on("pin"+chat.id)) "★ " else "") + chat.name.ifBlank { chat.id }
 
     Row(
         modifier
             .fillMaxWidth()
+            .pointerInput(chat.id){
+                var dx=0f
+                detectHorizontalDragGestures(onDragStart={dx=0f},onDragEnd={
+                    if(kotlin.math.abs(dx)>48.dp.toPx()) actions=if(rtl) dx>0 else dx<0
+                }){change,x->change.consume(); dx+=x}
+            }
             .bouncyClickable(pressedScale = 0.98f) {
                 haptics.tick()
                 onClick()

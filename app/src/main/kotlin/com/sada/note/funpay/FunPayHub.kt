@@ -120,7 +120,7 @@ class FunPayHub(context: Context) {
         r.raised.forEach { m.remove(it) }
         r.waiting.forEach { (name, sec) -> m[name] = now + sec * 1000 }
         prefs.edit().putString("until_$id", JSONObject(m as Map<*, *>).toString()).apply()
-        if (id == activeId) raiseUntil = m
+        if (id == activeId) { raiseUntil = m; runCatching{ com.sada.note.ChatWidget.draw(ctx) } }
     }
 
     // ---- Chat list of the active account, shared by the Chats tab and its unread badge --------

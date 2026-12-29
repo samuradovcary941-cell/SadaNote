@@ -582,7 +582,8 @@ private fun DescriptionTab(
     val longRu = Describe.long(account, store)
     var section by androidx.compose.runtime.saveable.rememberSaveable(accountId) { mutableIntStateOf(0) }
     fun toggle(i:Int){ section=if(section==i) -1 else i }
-    PhotoLot { d, review ->
+    MarketEstimate(account)
+    PhotoLot(account,st.botImages,{st.botImages=it}) { d, review ->
         section=0
         val reviewText = "Фулл обзор ссылка в описании"
         val translations = d.details + d.short + (reviewText to "Full review link in description")
@@ -1136,7 +1137,7 @@ private fun PublishCard(account: Account, accountId: String?, st: DescState, com
         if (r.missing.isNotEmpty()) add(s.fpMissing + r.missing.joinToString(", ") to false)
         else if (r.dryRun) add(s.fpCheckOk to true)
         if (r.notInForm.isNotEmpty()) add(s.fpNotInForm + r.notInForm.joinToString(", ") to null)
-        if (r.dryRun && st.botImages.size > 8) add(s.fpImagesMax to null)
+
     }
 
     suspend fun check(): com.sada.note.funpay.PublishReport {
@@ -1165,7 +1166,7 @@ private fun PublishCard(account: Account, accountId: String?, st: DescState, com
             runCatching {
                 val names = st.fpReport?.fields?.map { it.name }?.toSet()
                 val images = withContext(Dispatchers.IO) {
-                    st.botImages.take(8).map { com.sada.note.funpay.LotImage.fromUri(context, it) }
+                    st.botImages.take(10).map { com.sada.note.funpay.LotImage.fromUri(context, it) }
                 }
                 com.sada.note.funpay.FunPayPublisher(fp.ready())
                     .publish(buildDraft(account, store, fp.nodeId, price, st, images, names))

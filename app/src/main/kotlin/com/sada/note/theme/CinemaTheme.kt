@@ -165,10 +165,15 @@ object Cinema {
 
 @Composable
 fun CinemaTheme(dark: Boolean, accentIndex: Int, content: @Composable () -> Unit) {
-    val colors = remember(dark, accentIndex) { cinemaColors(dark, cinemaAccent(accentIndex)) }
+    val ctx=androidx.compose.ui.platform.LocalContext.current
+    val black=remember { amoled.apply { value=ctx.getSharedPreferences("screen",0).getBoolean("black",false) } }.value
+    val colors = remember(dark, accentIndex,black) {
+        val base=cinemaColors(dark || black, cinemaAccent(accentIndex))
+        if(black) base.copy(background=Color.Black) else base
+    }
     val type = remember { cinemaType() }
     val strings = sadaStrings(LocalAppLanguage.current)
-    val scheme = if (dark) {
+    val scheme = if (dark || black) {
         darkColorScheme(primary = colors.accent, onPrimary = colors.onAccent, background = colors.background, surface = colors.surface, onBackground = colors.text, onSurface = colors.text, surfaceVariant = colors.surfaceHigh, onSurfaceVariant = colors.textSecondary, outline = colors.divider, error = colors.danger)
     } else {
         lightColorScheme(primary = colors.accent, onPrimary = colors.onAccent, background = colors.background, surface = colors.surface, onBackground = colors.text, onSurface = colors.text, surfaceVariant = colors.surfaceHigh, onSurfaceVariant = colors.textSecondary, outline = colors.divider, error = colors.danger)
@@ -183,3 +188,5 @@ fun CinemaTheme(dark: Boolean, accentIndex: Int, content: @Composable () -> Unit
         )
     }
 }
+
+internal val amoled=androidx.compose.runtime.mutableStateOf(false)

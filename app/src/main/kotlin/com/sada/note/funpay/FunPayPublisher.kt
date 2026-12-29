@@ -75,7 +75,7 @@ class FunPayPublisher(private val client: FunPayClient) {
 
     companion object {
         private const val BASE = FunPayClient.BASE
-        private const val MAX_IMAGES = 8                         // ПРОВЕРИТЬ лимит FunPay
+        private const val MAX_IMAGES = 10                         // ПРОВЕРИТЬ лимит FunPay
         // Имена совпадают с FunPayCardinal (types.LotFields).
         private const val F_SUMMARY = "fields[summary][ru]"
         private const val F_DESC = "fields[desc][ru]"

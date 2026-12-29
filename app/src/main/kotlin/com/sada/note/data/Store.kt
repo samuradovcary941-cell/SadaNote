@@ -146,6 +146,7 @@ class Store private constructor(private val file: File,private val app:Context) 
             accounts = listOf(saved) + accounts
         }
         persist()
+        runCatching{com.sada.note.ChatWidget.draw(app)}
         return saved
     }
 
@@ -153,6 +154,7 @@ class Store private constructor(private val file: File,private val app:Context) 
         account(id)?.let { a->trash=(listOf(a)+trash.filterNot{it.id==id}).take(30) }
         accounts = accounts.filterNot { it.id == id }
         links = links.filterValues { it != id }
+        runCatching{com.sada.note.ChatWidget.draw(app)}
         persist()
     }
 
