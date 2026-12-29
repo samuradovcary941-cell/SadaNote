@@ -342,7 +342,7 @@ fun SadaDialog(
             Text(title, style = Cinema.type.section, color = c.text)
             if (message != null) {
                 Spacer(Modifier.height(8.dp))
-                Text(message, style = Cinema.type.body, color = c.textSecondary)
+                Text(message, style = Cinema.type.body, color = c.textSecondary, modifier=Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()))
             }
             content()
             Spacer(Modifier.height(20.dp))

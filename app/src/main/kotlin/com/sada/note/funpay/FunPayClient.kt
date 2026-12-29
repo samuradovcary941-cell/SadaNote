@@ -40,7 +40,7 @@ fun Throwable.fpText(): String = when (this) {
 }
 
 data class Section(val nodeId: Long, val gameId: Long, val gameName: String, val name: String)
-data class Msg(val author: String, val text: String, val mine: Boolean, val authorId: Long? = null)
+data class Msg(val author: String, val text: String, val mine: Boolean, val authorId: Long? = null, val serverId:Long=0L)
 data class ChatItem(val id: String, val name: String, val text: String, val unread: Boolean, val avatar: String = "")
 data class RaiseResult(
     val raised: List<String>,
@@ -231,7 +231,7 @@ class FunPayClient(
             }.orEmpty()
             if (text.isEmpty()) continue
             val name = if (author == 0L) "FunPay" else names[author] ?: if (author == userId) username else ""
-            out += Msg(name, text, author != 0L && author == userId, author)
+            out += Msg(name, text, author != 0L && author == userId, author, o.optLong("id").takeIf{it>0} ?: doc.selectFirst("[data-id]")?.attr("data-id")?.toLongOrNull() ?: 0L)
         }
         return out.takeLast(60)
     }

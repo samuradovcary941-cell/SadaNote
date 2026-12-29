@@ -25,7 +25,7 @@ import java.io.ByteArrayOutputStream
 import java.util.UUID
 
 internal fun album(ctx:Context,id:String)=File(ctx.filesDir,"gallery/"+UUID.nameUUIDFromBytes(id.toByteArray()))
-private fun File.uri(ctx:Context)=FileProvider.getUriForFile(ctx,ctx.packageName+".files",this)
+internal fun File.uri(ctx:Context)=FileProvider.getUriForFile(ctx,ctx.packageName+".files",this)
 private fun Bitmap.bytes()=ByteArrayOutputStream().use{check(compress(Bitmap.CompressFormat.JPEG,91,it));it.toByteArray()}
 private fun saveImage(ctx:Context,dir:File,bytes:ByteArray):Uri{
     dir.mkdirs()

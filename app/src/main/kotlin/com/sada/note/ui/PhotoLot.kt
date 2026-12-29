@@ -83,7 +83,7 @@ weapons: exact UP total, mythics: red total, cars: Supercar total (all three onl
 kills: exact total of unlocked elimination broadcasts only if explicit total shown, never infer from previews.
 rank: current classic squad rank, Russian base rank only from Бронза Серебро Золото Платина Алмаз Корона Ас Завоеватель.
 Inspect EVERY screenshot separately, scan each inventory grid row by row (including visible icons outside the selected tile), then examine equipped items and all readable labels. Do a second pass to find omitted items. Do not summarize the inventory or return only highlights. Enumerate every distinct visible owned skin that can be distinguished, including lower rarity. Include sets, headwear, masks, backpacks, helmets, weapon finishes, melee, parachutes, gliders, emotes, vehicle skins and companions. Include a weapon model, exact finish name, actual level and only explicitly unlocked effects when readable. Ignore unowned shop previews and locked upgrades. Do not count multiple views of the same item twice.
-details: JSON array. Each entry must contain ru and en strings, query (the likely official English name plus weapon or item type for catalog lookup, no level or adjectives unrelated to name), location (screenshot number and grid cell), uncertain (boolean true for a guessed name, partial label or uncertain ownership), order (integer 1 costumes/X-Suits, 2 weapons, 3 equipment, 4 vehicles, 5 others). If unknown, use a brief visual description for ru and en, mark uncertain and give the best search terms in query. Each line must stand alone. Avoid vague statements like many rare skins. Use natural Russian and English. 
+details: JSON array. Each entry must contain ru and en strings, query (the likely official English name plus weapon or item type for catalog lookup, no level or adjectives unrelated to name), frame (integer, one-based index of the most convincing owned item screenshot in this batch), location (screenshot number and grid cell), uncertain (boolean true for a guessed name, partial label or uncertain ownership), order (integer 1 costumes/X-Suits, 2 weapons, 3 equipment, 4 vehicles, 5 others). If unknown, use a brief visual description for ru and en, mark uncertain and give the best search terms in query. Each line must stand alone. Avoid vague statements like many rare skins. Use natural Russian and English. 
 short: array of up to 4 {ru,en,priority} compact selling points only for clearly confirmed items, priority 1 most important to 9 least important, e.g. Мумия, Ледник 6, Xsuit 3LVL. No speculation. Use seller style e.g. Огненная Мумия PDP, Gilt Сияющая Муза, X-Suit Dravion 3 Звезды, Ледник Уровень 6 + Прицел, AWM Dravion Ур4, Миф Рюкзак Прозрение Скитальца. Examples are style only. Include only confirmed names and levels from titles or unlocked stars. Never assume full attachments or unlocked effects from locked previews. Deduplicate. Translate to English using PUBG names.
 Never include personal info in text, links, contact info, prices, bindings, emojis, headers, PUBG MOBILE, review link phrase, UID or summary totals in arrays. No sales promises.
 """
@@ -144,7 +144,7 @@ private fun apiFailure(code:Int,body:String):PhotoError {
     return PhotoError("HTTP $code · $hint")
 }
 
-private fun requestJson(key:String,prompt:String,images:List<ByteArray>):JSONObject {
+internal fun requestJson(key:String,prompt:String,images:List<ByteArray>):JSONObject {
     if(key.isBlank() || key.any{it.code !in 33..126}) throw PhotoError("Проверьте ключ Gemini в настройках")
     val parts=JSONArray().put(JSONObject().put("text",prompt))
     for(bytes in images) parts.put(JSONObject().put("inlineData",JSONObject()
@@ -407,6 +407,8 @@ private suspend fun analyze(ctx:Context,uris:List<Uri>,key:String,online:Boolean
             }
         }
         for(row in rows){
+            row.remove("evidence")
+            opened.getOrNull(row.optInt("frame")-1)?.lastPathSegment?.let{row.put("evidence",it)}
             val original=row.getString("ru").trim()
             fixes.getString(itemKey(original),null)?.let{
                 val pair=JSONObject(it)
@@ -447,6 +449,7 @@ internal class PhotoDraft(private val data:JSONObject,val summary:String,val bes
         copy.put("short",JSONArray())
         return PhotoDraft(copy,summary,best)
     }
+    val evidence=data.rows("details").filter{it.has("evidence")}.associate{it.getString("ru").trim() to it.optString("evidence")}
     val references=data.rows("details").filter{it.has("source")}.associate { it.getString("ru").trim() to it.getString("source") }
     val uncertain=data.rows("details").filter{it.optBoolean("uncertain")}.map{it.getString("ru").trim()}.toSet()
     fun excluding(skip:Set<String>):PhotoDraft {
@@ -549,7 +552,9 @@ internal fun PhotoLot(account:com.sada.note.data.Account,chosen:List<Uri>,change
             Spacer(Modifier.height(8.dp))
             AccentButton("Заполнить черновик",null,{
                 if(usePhotos && d.best.isNotEmpty()) change(d.best)
-                onApply(d.excluding(skipped),link)
+                val checked=d.excluding(skipped)
+                checked.evidence.forEach{(line,file)->com.sada.note.funpay.InventoryReply.save(ctx,account.id,line,file,false)}
+                onApply(checked,link)
                 draft=null
                 message="Проверьте оба описания ниже. Для сохранения нажмите «Сохранить»."
             },Modifier.fillMaxWidth())

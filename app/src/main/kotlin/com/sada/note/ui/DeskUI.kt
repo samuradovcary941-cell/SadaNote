@@ -158,6 +158,16 @@ internal object Privacy { var hidden by mutableStateOf(false) }
     var seconds by remember{mutableStateOf(d.str("delay","15"))}
     var custom by remember{mutableStateOf(d.on("custom"))}
     SurfaceCard {
+        Head("Ответы по инвентарю")
+        var mode by remember{mutableStateOf(d.str("stockMode",InventoryReply.modes[1]))}
+        SelectField("Режим",mode,InventoryReply.modes,{mode=it;d.set("stockMode",it)})
+        Small("В чате привяжите аккаунт. Ответы берутся из сохранённых предметов и параметров. Уровни не подтверждают эффекты.")
+        if(mode==InventoryReply.modes[2]){
+            Small("Для отправки включите «Меня нет на месте» и фоновую работу. Только для лотов в продаже с подтверждённой в чате привязкой. Ваш ответ выключает бота в этом чате.")
+            var proof by remember{mutableStateOf(d.on("stockProof"))}
+            SwitchRow(null,"Фото по просьбе покупателя","Только заранее одобренные вами скриншоты",proof){proof=!proof;d.flag("stockProof",proof)}
+        }
+        Spacer(Modifier.height(10.dp))
         Head("Правила отсутствия")
         var preview by remember{mutableStateOf(d.on("preview"))}
         SwitchRow(null,"Сообщение на виджете","Показывать ник и текст после синхронизации",preview){preview=!preview;d.flag("preview",preview);com.sada.note.ChatWidget.draw(d.ctx)}
@@ -184,6 +194,8 @@ internal object Privacy { var hidden by mutableStateOf(false) }
     var translating by remember{mutableStateOf("")}
     val pick=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){photo=it}
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=10.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        val store=LocalStore.current
+        InventoryTools(d.id,chat,store.links[chat]?.let(store::account))
         MiniAction(if(pin)"★ Открепить" else "Закрепить",null,pin){pin=!pin;d.flag("pin$chat",pin)}
         MiniAction(if(mute)"Разрешить автоответ" else "Без автоответа",null,mute){mute=!mute;d.flag("mute$chat",mute)}
         MiniAction("Фото",null,false){pick.launch("image/*")}

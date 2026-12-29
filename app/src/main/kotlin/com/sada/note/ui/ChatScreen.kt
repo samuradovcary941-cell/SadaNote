@@ -118,7 +118,9 @@ fun ChatScreen(chatId: String, chatName: String, onBack: () -> Unit, onOpenAccou
         runCatching { fp.ready().fetchHistory(chatId) }
             .onSuccess {
                 error = ""
-                if (it.any { m -> m.mine }) AwayReply.markHandled(ctx,profile,chatId)
+                if (it.any { m -> m.mine }) AwayReply.gate(profile,chatId).withLock {
+                    if(com.sada.note.funpay.InventoryReply.manual(com.sada.note.funpay.Desk(ctx,profile),chatId,it)) AwayReply.markHandled(ctx,profile,chatId)
+                }
                 if (it != messages) messages = it
                 it.lastOrNull()?.let { m ->
                     if (m.mine || (m.authorId ?: 0L) > 0L)
@@ -229,6 +231,7 @@ fun ChatScreen(chatId: String, chatName: String, onBack: () -> Unit, onOpenAccou
             Column(Modifier.padding(horizontal = 10.dp).fillMaxWidth().animateContentSize().heightIn(max=124.dp).verticalScroll(rememberScrollState())
                 .clip(RoundedCornerShape(18.dp)).background(c.accent.copy(alpha = 0.10f))
                 .padding(horizontal = 14.dp, vertical = 10.dp)) {
+                InventorySuggestions(profile,chatId,linkedAccount,messages.orEmpty(),onOpenAccount,{text=it},{load()})
                 Text("Варианты ответа", style = t.label, color = c.accent)
                 ideas.forEach { idea ->
                     Text(idea, style = t.body, color = c.text,
@@ -327,6 +330,7 @@ private fun LinkedAccount(chatId: String, onOpenAccount: (String) -> Unit, modif
     val sync = LocalSyncReminders.current
     val haptics = rememberHaptics()
     var picking by remember { mutableStateOf(false) }
+    val inventoryDesk=desk(LocalFunPay.current.activeId)
     val account = store.links[chatId]?.let(store::account)
 
     if (account == null) {
@@ -396,7 +400,7 @@ private fun LinkedAccount(chatId: String, onOpenAccount: (String) -> Unit, modif
                             .clip(RoundedCornerShape(12.dp))
                             .background(if (a.id == account?.id) c.accent.copy(alpha = 0.16f) else Color.Transparent)
                             .bouncyClickable(pressedScale = 0.98f) {
-                                store.link(chatId, a.id)
+                                inventoryDesk.set("stockAccount:$chatId","");store.link(chatId, a.id)
                                 picking = false
                             }
                             .padding(horizontal = 10.dp, vertical = 9.dp),
@@ -415,7 +419,7 @@ private fun LinkedAccount(chatId: String, onOpenAccount: (String) -> Unit, modif
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (account != null) {
                     SoftButton(s.chUnlink, null, {
-                        store.link(chatId, null)
+                        inventoryDesk.set("stockAccount:$chatId","");store.link(chatId, null)
                         picking = false
                     }, Modifier.weight(1f), tint = c.danger)
                 }
@@ -435,6 +439,7 @@ private fun ProductCard(chatId: String, cx: ChatContext?, error: String, modifie
     val s = LocalSadaStrings.current
     val c = Cinema.colors
     val t = Cinema.type
+    val inventoryDesk=desk(LocalFunPay.current.activeId)
     val context = LocalContext.current
     var open by remember(chatId) { mutableStateOf(false) }
     val suggestion = remember(cx, store.accounts, store.dict) { cx?.let { suggestAccount(it, store) } }
@@ -481,7 +486,7 @@ private fun ProductCard(chatId: String, cx: ChatContext?, error: String, modifie
             }
         }
         if (suggestion != null && store.links[chatId] != suggestion.id) {
-            MiniAction(s.chSuggest + ": " + suggestion.name(s.acc), null, primary = true) { store.link(chatId, suggestion.id) }
+            MiniAction(s.chSuggest + ": " + suggestion.name(s.acc), null, primary = true) { inventoryDesk.set("stockAccount:$chatId","");store.link(chatId, suggestion.id) }
         }
     }
 }

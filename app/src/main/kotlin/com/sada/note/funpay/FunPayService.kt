@@ -335,14 +335,44 @@ class FunPayService : Service() {
         if (message.isBlank()) return
         // Only verified incoming human messages. HTML fallback / system messages are skipped.
         val history = w.client.fetchHistory(chat.id)
-        if (history.any { it.mine || (w.client.userId>0L && it.authorId==w.client.userId) }) {
+        val desk=Desk(this,w.profile.id)
+        if (InventoryReply.manual(desk,chat.id,history)) {
             AwayReply.markHandled(this,w.profile.id,chat.id)
             return
         }
         val latest = history.lastOrNull() ?: return
         if (latest.mine || (latest.authorId ?: 0) <= 0L || latest.authorId == w.client.userId) return
-        val desk=Desk(this,w.profile.id)
         if(!desk.allowed(chat.id)) return
+        if(InventoryReply.mode(desk)==2){
+            val store=Store.get(this)
+            val account=store.links[chat.id]?.let(store::account)
+            val result=account?.let{InventoryReply.match(it,history)}
+            if(account!=null && result!=null){
+                if(!result.known || account.status!=com.sada.note.data.Status.Listed ||
+                    desk.str("stockAccount:"+chat.id)!=account.id || latest.serverId<=0L){
+                    desk.event("Инвентарь · нужна проверка в чате "+chat.name.take(30))
+                    return
+                }
+                val proof=if(result.wantsPhoto && desk.on("stockProof"))
+                    InventoryReply.photo(this,account.id,result.line,true) else null
+                if(result.wantsPhoto && proof==null)return
+                val bytes=proof?.readBytes()
+                val lastKey="stockLast:"+chat.id
+                if(latest.serverId<=desk.p.getLong(lastKey,0L))return
+                if(AwayReply.active(this,w.profile.id)!=session || AwayReply.handled(this,w.profile.id,chat.id) ||
+                    !desk.allowed(chat.id) || InventoryReply.mode(desk)!=2 || store.links[chat.id]!=account.id ||
+                    desk.str("stockAccount:"+chat.id)!=account.id || store.account(account.id)!=account)return
+                if(proof!=null && (!desk.on("stockProof") || proof!=InventoryReply.photo(this,account.id,result.line,true)))return
+                if(!desk.p.edit().putLong(lastKey,latest.serverId).commit())return
+                w.client.sendMessage(chat.id,result.text,bytes)
+                Waiting.update(this,w.profile.id,chat.id,false)
+                desk.event("Инвентарь · ответ по лоту №"+account.num)
+                w.awayLine="инвентарь: отправлено"
+                InventoryReply.record(desk,chat.id,w.client.fetchHistory(chat.id),latest.serverId,result.text,proof!=null)
+                return
+            }
+        }
+        if(history.any{it.mine})return
         if(desk.on("custom")){
             val raw=getSharedPreferences("ideas",0).getString(w.profile.id,"[]") ?: "[]"
             message=com.sada.note.ui.suggestions(raw,latest.text,chat.name,false).firstOrNull() ?: message
@@ -350,6 +380,8 @@ class FunPayService : Service() {
         if (!AwayReply.reserve(this, w.profile.id, chat.id, session)) return
         if (AwayReply.active(this, w.profile.id) != session) return
         w.client.sendMessage(chat.id, message)
+        if(latest.serverId>0L && InventoryReply.mode(desk)==2)
+            InventoryReply.record(desk,chat.id,w.client.fetchHistory(chat.id),latest.serverId,message,false)
         Waiting.update(this, w.profile.id, chat.id, false)
         desk.event("Автоответ · "+chat.name.take(30))
         w.awayLine = "автоответ: отправлен"
