@@ -586,7 +586,8 @@ private fun DescriptionTab(
         val reviewText = "Фулл обзор ссылка в описании"
         val translations = d.details + d.short + (reviewText to "Full review link in description")
         val selected = form.sp.toMutableList()
-        val details = form.lp.ifEmpty { d.details.keys.toList() }
+        val seen = form.lp.map { itemKey(it) }.toMutableSet()
+        val details = form.lp + d.details.keys.filter { seen.add(itemKey(it)) }
         if (selected.isEmpty()) {
             val candidates = (if (review) listOf(reviewText) else emptyList()) + d.short.keys
             for (phrase in candidates.distinct()) {
